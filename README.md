@@ -1,5 +1,6 @@
 # Midnight-Driver-Book
 Laporan Catatan Transaksi
+
 MASTER PROMPT — APLIKASI PEMBUKUAN & PIUTANG "MIDNIGHT TOPUP" (MULTI-USER 6 ORANG)
 
 Salin dan gunakan prompt di bawah ini kapan saja Anda ingin membuat ulang, memperbaiki, atau mengembangkan sistem MIDNIGHT TOPUP secara utuh dan konsisten.
