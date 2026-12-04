@@ -1,0 +1,1603 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MIDNIGHT TOPUP — Pembukuan & Piutang Otomatis (6 User)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            midnight: {
+              950: '#060a14',
+              900: '#0b1120',
+              800: '#131c31',
+              700: '#1e293b',
+              600: '#334155',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #060a14;
+      color: #f1f5f9;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1120;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-midnight-950 text-slate-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-midnight-900/90 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between py-3.5 gap-3">
+        <!-- Brand -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+              <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="text-lg font-bold tracking-tight text-white leading-tight">MIDNIGHT TOPUP</h1>
+                <span id="sync-status-pill" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Lokal</span>
+              </div>
+              <p class="text-xs text-slate-400">Pembukuan & Piutang Multi-User (6 Orang)</p>
+            </div>
+          </div>
+          <!-- Mobile Actions -->
+          <div class="flex sm:hidden items-center gap-1.5">
+            <button onclick="pullFromCloud(true)" class="px-2.5 py-2 rounded-xl bg-indigo-600/20 text-indigo-300 text-xs font-medium border border-indigo-500/30">Sync</button>
+            <button onclick="openCloudModal()" class="px-2.5 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs font-medium border border-slate-700">Sheets</button>
+          </div>
+        </div>
+
+        <!-- Navigation Tabs & Desktop Actions -->
+        <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2">
+          <nav class="flex bg-midnight-950 p-1 rounded-xl border border-slate-800 w-full sm:w-auto overflow-x-auto" aria-label="Tabs">
+            <button onclick="switchTab('dashboard')" id="tab-btn-dashboard" class="tab-btn flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">
+              Dashboard
+            </button>
+            <button onclick="switchTab('transaksi')" id="tab-btn-transaksi" class="tab-btn flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">
+              Transaksi
+            </button>
+            <button onclick="switchTab('pelanggan')" id="tab-btn-pelanggan" class="tab-btn flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">
+              Rekap Pelanggan
+            </button>
+            <button onclick="switchTab('periode')" id="tab-btn-periode" class="tab-btn flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">
+              Mingguan & Bulanan
+            </button>
+            <button onclick="switchTab('piutang')" id="tab-btn-piutang" class="tab-btn flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap flex items-center justify-center gap-1.5">
+              Piutang & Denda
+              <span id="badge-piutang-count" class="px-1.5 py-0.5 text-[11px] font-semibold rounded-full bg-rose-500/20 text-rose-300 hidden">0</span>
+            </button>
+          </nav>
+
+          <div class="hidden sm:flex items-center gap-2">
+            <button onclick="pullFromCloud(true)" id="btn-sync-cloud" class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 text-xs font-semibold border border-indigo-500/30 transition" title="Ambil data terbaru dari Google Sheets">
+              ↻ Sync Sheets
+            </button>
+            <button onclick="openCloudModal()" class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition" title="Atur URL Google Sheets & Nama Petugas">
+              ⚙ Koneksi Tim (6 User)
+            </button>
+            <button onclick="exportCSV()" class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-300 text-xs font-medium border border-emerald-500/30 transition" title="Unduh laporan CSV">
+              Export CSV
+            </button>
+            <button onclick="exportJSON()" class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition" title="Backup data JSON">
+              Backup JSON
+            </button>
+            <label class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition cursor-pointer" title="Restore data dari file JSON">
+              Import JSON
+              <input type="file" id="import-json-input" accept=".json,application/json" onchange="importJSON(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Banner Status Koneksi Google Sheets -->
+    <div id="cloud-status-banner" class="bg-midnight-900 border border-amber-500/30 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 text-amber-200">
+        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span id="cloud-status-text">Mode Lokal aktif. Hubungkan Web App URL Google Sheets agar 6 pengguna saling terhubung otomatis.</span>
+      </div>
+      <button onclick="openCloudModal()" class="text-indigo-300 hover:text-indigo-200 font-semibold underline w-fit">
+        Atur Koneksi Google Sheets
+      </button>
+    </div>
+
+    <!-- ==================== TAB 1: DASHBOARD ==================== -->
+    <section id="tab-dashboard" class="space-y-6">
+      <div class="bg-midnight-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-semibold text-white">Posisi Modal & Saldo Provider</h2>
+            <p class="text-xs text-slate-400">Modal awal & saldo provider awal dapat diubah. Saldo saat ini otomatis berkurang sesuai modal transaksi Sukses.</p>
+          </div>
+          <span class="inline-flex items-center gap-1.5 text-xs text-indigo-300 bg-indigo-500/10 border border-indigo-500/20 px-3 py-1 rounded-full w-fit">
+            <span class="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></span>
+            Sinkronisasi Otomatis
+          </span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-midnight-950/80 border border-slate-800 rounded-xl p-4">
+            <label for="input-modal-awal" class="block text-xs font-medium text-slate-400 mb-1.5">Modal Awal (Rp)</label>
+            <input type="number" id="input-modal-awal" min="0" step="1000" onchange="updateInitialSettings()" class="w-full bg-midnight-800 border border-slate-700 rounded-lg px-3 py-2 text-white font-semibold text-base focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="bg-midnight-950/80 border border-slate-800 rounded-xl p-4">
+            <label for="input-saldo-awal" class="block text-xs font-medium text-slate-400 mb-1.5">Saldo Provider Awal (Rp)</label>
+            <input type="number" id="input-saldo-awal" min="0" step="1000" onchange="updateInitialSettings()" class="w-full bg-midnight-800 border border-slate-700 rounded-lg px-3 py-2 text-white font-semibold text-base focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="bg-gradient-to-br from-indigo-950/80 to-midnight-950 border border-indigo-500/30 rounded-xl p-4 flex flex-col justify-center">
+            <span class="text-xs font-medium text-indigo-300 mb-1">Saldo Provider Saat Ini</span>
+            <span id="dash-saldo-saat-ini" class="text-2xl font-bold text-white tracking-tight">Rp0</span>
+            <span class="text-[11px] text-slate-400 mt-1">Saldo Awal − Total Modal Transaksi Sukses</span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h2 class="text-base font-semibold text-white mb-3">Ringkasan Transaksi</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-midnight-900 border border-slate-800 rounded-2xl p-5">
+            <p class="text-xs font-medium text-slate-400">Total Omzet Pelanggan</p>
+            <p id="dash-total-omzet" class="text-2xl font-bold text-white mt-1">Rp0</p>
+            <p class="text-[11px] text-slate-500 mt-1">Dari transaksi Sukses & Piutang</p>
+          </div>
+          <div class="bg-midnight-900 border border-slate-800 rounded-2xl p-5">
+            <p class="text-xs font-medium text-slate-400">Total Modal / Biaya Provider</p>
+            <p id="dash-total-modal" class="text-2xl font-bold text-slate-200 mt-1">Rp0</p>
+            <p class="text-[11px] text-slate-500 mt-1">Akumulasi harga modal provider</p>
+          </div>
+          <div class="bg-midnight-900 border border-emerald-500/30 rounded-2xl p-5 bg-gradient-to-br from-emerald-950/30 to-midnight-900">
+            <p class="text-xs font-medium text-emerald-300">Total Keuntungan Transaksi</p>
+            <p id="dash-total-keuntungan" class="text-2xl font-bold text-emerald-400 mt-1">Rp0</p>
+            <p class="text-[11px] text-emerald-500/80 mt-1">Omzet − Modal Provider</p>
+          </div>
+          <div class="bg-midnight-900 border border-slate-800 rounded-2xl p-5">
+            <p class="text-xs font-medium text-slate-400">Total Biaya Admin Diterima</p>
+            <p id="dash-total-admin" class="text-2xl font-bold text-sky-400 mt-1">Rp0</p>
+            <p class="text-[11px] text-slate-500 mt-1">Total biaya admin pelanggan</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
+          <div class="bg-midnight-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+            <div>
+              <p class="text-xs text-slate-400">Total Transaksi</p>
+              <p id="dash-count-total" class="text-xl font-bold text-white mt-0.5">0</p>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-slate-300 font-bold">#</div>
+          </div>
+          <div class="bg-midnight-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+            <div>
+              <p class="text-xs text-slate-400">Jumlah Transaksi Sukses</p>
+              <p id="dash-count-sukses" class="text-xl font-bold text-emerald-400 mt-0.5">0</p>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-400">✓</div>
+          </div>
+          <div class="bg-midnight-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+            <div>
+              <p class="text-xs text-slate-400">Jumlah Transaksi Piutang</p>
+              <p id="dash-count-piutang" class="text-xl font-bold text-amber-400 mt-0.5">0</p>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-400">!</div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h2 class="text-base font-semibold text-white mb-3">Ringkasan Piutang & Denda Berjalan</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-midnight-900 border border-slate-800 rounded-2xl p-5">
+            <p class="text-xs font-medium text-slate-400">Total Piutang Pokok</p>
+            <p id="dash-piutang-pokok" class="text-2xl font-bold text-amber-400 mt-1">Rp0</p>
+            <p class="text-[11px] text-slate-500 mt-1">Sisa tagihan pokok belum lunas</p>
+          </div>
+          <div class="bg-midnight-900 border border-rose-500/30 rounded-2xl p-5">
+            <p class="text-xs font-medium text-rose-300">Total Denda Berjalan</p>
+            <p id="dash-total-denda" class="text-2xl font-bold text-rose-400 mt-1">Rp0</p>
+            <p class="text-[11px] text-rose-400/70 mt-1">Rp2.000/hari per transaksi terlambat</p>
+          </div>
+          <div class="bg-gradient-to-br from-rose-950/40 to-midnight-900 border border-rose-500/40 rounded-2xl p-5">
+            <p class="text-xs font-medium text-rose-200">Total Keseluruhan Kewajiban</p>
+            <p id="dash-total-kewajiban" class="text-2xl font-bold text-white mt-1">Rp0</p>
+            <p class="text-[11px] text-rose-300/80 mt-1">Piutang Pokok + Total Denda</p>
+          </div>
+          <div class="bg-midnight-900 border border-slate-800 rounded-2xl p-5">
+            <p class="text-xs font-medium text-slate-400">Total Pembayaran Piutang</p>
+            <p id="dash-pembayaran-piutang" class="text-2xl font-bold text-emerald-400 mt-1">Rp0</p>
+            <p class="text-[11px] text-slate-500 mt-1">Sudah dibayar dari transaksi Piutang</p>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-base font-semibold text-white">Sorotan Pelanggan (Transaksi Terbanyak & Volume Terbesar)</h2>
+          <button onclick="switchTab('pelanggan')" class="text-xs font-medium text-indigo-400 hover:text-indigo-300 transition">
+            Lihat Semua Rekap Pelanggan →
+          </button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-midnight-900 border border-slate-800 rounded-2xl p-5">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold uppercase tracking-wider text-indigo-300">Top Transaksi Terbanyak</span>
+              <span class="text-xs text-slate-400">Berdasarkan jumlah transaksi</span>
+            </div>
+            <div id="dash-top-tx-list" class="space-y-2.5 text-sm"></div>
+          </div>
+          <div class="bg-midnight-900 border border-slate-800 rounded-2xl p-5">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold uppercase tracking-wider text-emerald-300">Top Volume Terbesar</span>
+              <span class="text-xs text-slate-400">Berdasarkan total tagihan / volume</span>
+            </div>
+            <div id="dash-top-vol-list" class="space-y-2.5 text-sm"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: TRANSAKSI ==================== -->
+    <section id="tab-transaksi" class="hidden space-y-6">
+      <div class="bg-midnight-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 id="form-title" class="text-base font-semibold text-white">Tambah Transaksi Baru</h2>
+            <p class="text-xs text-slate-400">Satu-satunya sumber input transaksi. Data lain & Google Sheets tim diperbarui otomatis.</p>
+          </div>
+          <button type="button" id="btn-cancel-edit" onclick="resetForm()" class="hidden px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 transition">
+            Batal Edit
+          </button>
+        </div>
+
+        <form id="tx-form" onsubmit="handleTxSubmit(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <input type="hidden" id="tx-edit-id" />
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Tanggal Transaksi *</label>
+            <input type="date" id="tx-tanggal" required class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Nama Pelanggan *</label>
+            <input type="text" id="tx-pelanggan" required placeholder="Contoh: Andi" class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Produk / Layanan GrabKios *</label>
+            <select id="tx-produk" required class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Saldo Mitra Pengemudi Grab">Saldo Mitra Pengemudi Grab</option>
+              <option value="Pulsa">Pulsa</option>
+              <option value="Paket Data">Paket Data</option>
+              <option value="Tagihan PLN / Listrik">Tagihan PLN / Listrik</option>
+              <option value="Token PLN">Token PLN</option>
+              <option value="BPJS">BPJS</option>
+              <option value="PDAM / Air">PDAM / Air</option>
+              <option value="Internet / TV Kabel">Internet / TV Kabel</option>
+              <option value="Telepon">Telepon</option>
+              <option value="Cicilan / Multifinance">Cicilan / Multifinance</option>
+              <option value="Transfer ke Bank">Transfer ke Bank</option>
+              <option value="OVO / E-Money">OVO / E-Money</option>
+              <option value="DANA">DANA</option>
+              <option value="GoPay">GoPay</option>
+              <option value="ShopeePay">ShopeePay</option>
+              <option value="LinkAja">LinkAja</option>
+              <option value="Voucher">Voucher</option>
+              <option value="Tiket Transportasi">Tiket Transportasi</option>
+              <option value="Produk Digital Lainnya">Produk Digital Lainnya</option>
+              <option value="Produk Retail Lainnya">Produk Retail Lainnya</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Metode Pembayaran *</label>
+            <select id="tx-metode" required class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Tunai">Tunai</option>
+              <option value="Transfer Bank">Transfer Bank</option>
+              <option value="QRIS">QRIS</option>
+              <option value="OVO">OVO</option>
+              <option value="DANA">DANA</option>
+              <option value="GoPay">GoPay</option>
+              <option value="ShopeePay">ShopeePay</option>
+              <option value="Saldo Provider">Saldo Provider</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Nominal ke Pelanggan (Rp) *</label>
+            <input type="number" id="tx-nominal" required min="0" step="100" placeholder="150000" oninput="autoCalcPayment()" class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Biaya Admin ke Pelanggan (Rp) *</label>
+            <input type="number" id="tx-admin" required min="0" step="100" value="2000" oninput="autoCalcPayment()" class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Modal / Harga Provider (Rp) *</label>
+            <input type="number" id="tx-modal" required min="0" step="100" placeholder="150500" class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Status Transaksi *</label>
+            <select id="tx-status" required onchange="handleStatusChange()" class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Sukses">Sukses (Lunas)</option>
+              <option value="Piutang">Piutang (Belum Lunas)</option>
+              <option value="Menunggu">Menunggu</option>
+              <option value="Gagal">Gagal</option>
+              <option value="Dibatalkan">Dibatalkan</option>
+              <option value="Refund">Refund</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Jumlah Dibayar (Rp)</label>
+            <input type="number" id="tx-dibayar" min="0" step="100" value="0" class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div id="wrap-jatuh-tempo">
+            <label class="block text-xs font-medium text-slate-300 mb-1">Tanggal Jatuh Tempo (Piutang)</label>
+            <input type="date" id="tx-jatuh-tempo" class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Detail / Nomor Tujuan</label>
+            <input type="text" id="tx-tujuan" placeholder="Contoh: 0812xxxx / No. Meter / Rek" class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Catatan (Bisa tulis nama petugas)</label>
+            <input type="text" id="tx-catatan" placeholder="Opsional: nama petugas / cicilan" class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div class="sm:col-span-2 lg:col-span-4 flex justify-end pt-2">
+            <button type="submit" id="btn-submit-tx" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 transition">
+              + Simpan Transaksi
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="bg-midnight-900 border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h3 class="text-base font-semibold text-white">Daftar Semua Transaksi</h3>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="text" id="search-tx" oninput="renderAll()" placeholder="Cari nama, ID, produk..." class="bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <select id="filter-status" onchange="renderAll()" class="bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="ALL">Semua Status</option>
+              <option value="Sukses">Sukses</option>
+              <option value="Piutang">Piutang</option>
+              <option value="Menunggu">Menunggu</option>
+              <option value="Gagal">Gagal</option>
+              <option value="Dibatalkan">Dibatalkan</option>
+              <option value="Refund">Refund</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-midnight-950/90 text-slate-400 text-[11px] uppercase tracking-wider border-b border-slate-800">
+                <th class="py-3 px-4 font-semibold">ID & Tanggal</th>
+                <th class="py-3 px-4 font-semibold">Pelanggan & Produk</th>
+                <th class="py-3 px-4 font-semibold text-right">Total Tagihan</th>
+                <th class="py-3 px-4 font-semibold text-right">Modal</th>
+                <th class="py-3 px-4 font-semibold text-right">Keuntungan</th>
+                <th class="py-3 px-4 font-semibold text-center">Status</th>
+                <th class="py-3 px-4 font-semibold text-right">Dibayar</th>
+                <th class="py-3 px-4 font-semibold text-right">Sisa Pokok</th>
+                <th class="py-3 px-4 font-semibold text-right">Denda</th>
+                <th class="py-3 px-4 font-semibold text-right">Total Kewajiban</th>
+                <th class="py-3 px-4 font-semibold text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tx-table-body" class="divide-y divide-slate-800/70 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: REKAP PELANGGAN ==================== -->
+    <section id="tab-pelanggan" class="hidden space-y-6">
+      <div class="bg-midnight-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base font-semibold text-white">Rekap Data Pelanggan Otomatis</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Dihitung otomatis dari data Transaksi untuk memantau transaksi terbanyak, volume terbesar, keuntungan, dan sisa piutang.</p>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input type="text" id="search-pelanggan" oninput="renderAll()" placeholder="Cari nama pelanggan..." class="bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <select id="sort-pelanggan" onchange="renderAll()" class="bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="txCount">Urutkan: Transaksi Terbanyak</option>
+            <option value="volume">Urutkan: Volume Terbesar</option>
+            <option value="profit">Urutkan: Keuntungan Terbesar</option>
+            <option value="piutang">Urutkan: Sisa Piutang Terbesar</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="bg-midnight-900 border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-midnight-950/90 text-slate-400 text-[11px] uppercase tracking-wider border-b border-slate-800">
+                <th class="py-3 px-4 font-semibold text-center w-14">Rank</th>
+                <th class="py-3 px-4 font-semibold">Nama Pelanggan</th>
+                <th class="py-3 px-4 font-semibold text-center">Jumlah Transaksi</th>
+                <th class="py-3 px-4 font-semibold text-center">Sukses / Piutang</th>
+                <th class="py-3 px-4 font-semibold text-right">Volume Transaksi</th>
+                <th class="py-3 px-4 font-semibold text-right">Total Keuntungan</th>
+                <th class="py-3 px-4 font-semibold text-right">Sisa Piutang</th>
+              </tr>
+            </thead>
+            <tbody id="pelanggan-table-body" class="divide-y divide-slate-800/70 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3B: REKAP MINGGUAN & BULANAN ==================== -->
+    <section id="tab-periode" class="hidden space-y-6">
+      <div class="bg-midnight-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base font-semibold text-white">Rekap Mingguan & Bulanan Otomatis</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Ringkasan kinerja transaksi berdasarkan periode minggu (Senin–Minggu) dan bulan kalender dari data Transaksi.</p>
+        </div>
+        <div class="inline-flex bg-midnight-950 p-1 rounded-xl border border-slate-800 self-start sm:self-auto">
+          <button type="button" onclick="switchPeriodeMode('mingguan')" id="btn-mode-mingguan" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition">
+            Rekap Mingguan
+          </button>
+          <button type="button" onclick="switchPeriodeMode('bulanan')" id="btn-mode-bulanan" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">
+            Rekap Bulanan
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-midnight-900 border border-slate-800 rounded-2xl p-5">
+          <p class="text-xs font-medium text-slate-400">Jumlah Periode Tercatat</p>
+          <p id="periode-total-count" class="text-2xl font-bold text-white mt-1">0</p>
+          <p id="periode-label-info" class="text-[11px] text-slate-500 mt-1">Berdasarkan tanggal transaksi</p>
+        </div>
+        <div class="bg-midnight-900 border border-slate-800 rounded-2xl p-5">
+          <p class="text-xs font-medium text-slate-400">Total Omzet Periode</p>
+          <p id="periode-total-omzet" class="text-2xl font-bold text-white mt-1">Rp0</p>
+          <p class="text-[11px] text-slate-500 mt-1">Transaksi Sukses & Piutang</p>
+        </div>
+        <div class="bg-midnight-900 border border-emerald-500/30 rounded-2xl p-5 bg-gradient-to-br from-emerald-950/30 to-midnight-900">
+          <p class="text-xs font-medium text-emerald-300">Total Keuntungan Periode</p>
+          <p id="periode-total-profit" class="text-2xl font-bold text-emerald-400 mt-1">Rp0</p>
+          <p class="text-[11px] text-emerald-500/80 mt-1">Omzet − Modal Provider</p>
+        </div>
+        <div class="bg-midnight-900 border border-slate-800 rounded-2xl p-5">
+          <p class="text-xs font-medium text-slate-400">Sisa Piutang Pokok</p>
+          <p id="periode-total-piutang" class="text-2xl font-bold text-amber-400 mt-1">Rp0</p>
+          <p class="text-[11px] text-slate-500 mt-1">Tagihan pokok belum lunas</p>
+        </div>
+      </div>
+
+      <div class="bg-midnight-900 border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between">
+          <h3 id="periode-table-title" class="text-base font-semibold text-white">Rincian Rekap Mingguan</h3>
+          <span class="text-xs text-slate-400">Urutan terbaru di atas</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-midnight-950/90 text-slate-400 text-[11px] uppercase tracking-wider border-b border-slate-800">
+                <th class="py-3 px-4 font-semibold">Periode</th>
+                <th class="py-3 px-4 font-semibold">Rentang Tanggal</th>
+                <th class="py-3 px-4 font-semibold text-center">Jumlah TX</th>
+                <th class="py-3 px-4 font-semibold text-center">Sukses / Piutang</th>
+                <th class="py-3 px-4 font-semibold text-right">Omzet</th>
+                <th class="py-3 px-4 font-semibold text-right">Modal</th>
+                <th class="py-3 px-4 font-semibold text-right">Keuntungan</th>
+                <th class="py-3 px-4 font-semibold text-right">Sisa Piutang</th>
+              </tr>
+            </thead>
+            <tbody id="periode-table-body" class="divide-y divide-slate-800/70 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: PIUTANG & DENDA ==================== -->
+    <section id="tab-piutang" class="hidden space-y-6">
+      <div class="bg-indigo-950/30 border border-indigo-500/30 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <div class="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center shrink-0 mt-0.5">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-sm font-semibold text-white">Laporan Piutang & Denda Otomatis</h3>
+            <p class="text-xs text-slate-300 mt-0.5">
+              Data diambil otomatis dari transaksi berstatus <strong>Piutang</strong>. Denda keterlambatan sebesar <strong>Rp2.000/hari per transaksi</strong> mulai 1 hari setelah tanggal jatuh tempo, dan otomatis berhenti jika sisa pokok Rp0 (LUNAS).
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-midnight-900 border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-midnight-950/90 text-slate-400 text-[11px] uppercase tracking-wider border-b border-slate-800">
+                <th class="py-3 px-4 font-semibold">Tanggal</th>
+                <th class="py-3 px-4 font-semibold">Pelanggan & ID</th>
+                <th class="py-3 px-4 font-semibold">Produk</th>
+                <th class="py-3 px-4 font-semibold text-right">Total Tagihan</th>
+                <th class="py-3 px-4 font-semibold text-right">Sudah Dibayar</th>
+                <th class="py-3 px-4 font-semibold text-right">Sisa Pokok</th>
+                <th class="py-3 px-4 font-semibold text-center">Jatuh Tempo</th>
+                <th class="py-3 px-4 font-semibold text-center">Telat</th>
+                <th class="py-3 px-4 font-semibold text-right">Denda (Rp2rb/hr)</th>
+                <th class="py-3 px-4 font-semibold text-right">Total Kewajiban</th>
+                <th class="py-3 px-4 font-semibold text-center">Status</th>
+                <th class="py-3 px-4 font-semibold text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="piutang-table-body" class="divide-y divide-slate-800/70 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal Pengaturan Google Sheets (Multi-User 6 Orang) -->
+  <div id="modal-cloud" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-midnight-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+      <h3 class="text-lg font-bold text-white">Koneksi Google Sheets (Tim 6 Orang)</h3>
+      <p class="text-xs text-slate-400 mt-1">
+        Tempel Web App URL dari Google Apps Script agar 6 perangkat/anggota tim membaca dan menyimpan ke Google Sheets yang sama.
+      </p>
+
+      <form onsubmit="saveCloudConfig(event)" class="mt-4 space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Web App URL Google Apps Script</label>
+          <input type="url" id="cloud-script-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Nama / Peran Petugas di HP Ini</label>
+            <input type="text" id="cloud-operator-name" placeholder="Contoh: Kasir 1 / Raka" class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Auto-Sync Otomatis</label>
+            <select id="cloud-auto-sync" class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="true">Aktif (Setiap 20 detik)</option>
+              <option value="false">Manual (Klik tombol Sync)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+          <button type="button" onclick="pushAllToCloud()" class="px-3 py-2 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 text-amber-200 text-xs font-semibold border border-amber-500/30 transition">
+            ↑ Kirim Data Lokal ke Sheets
+          </button>
+          <div class="flex gap-2">
+            <button type="button" onclick="closeCloudModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition">Batal</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition">Simpan & Sync</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Catat Pembayaran Piutang -->
+  <div id="modal-bayar" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-midnight-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <h3 class="text-lg font-bold text-white">Catat Pembayaran Piutang</h3>
+      <p id="modal-bayar-info" class="text-xs text-slate-400 mt-1"></p>
+
+      <form onsubmit="submitQuickPayment(event)" class="mt-4 space-y-4">
+        <input type="hidden" id="bayar-tx-id" />
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Total Sudah Dibayar Saat Ini (Rp)</label>
+          <input type="number" id="bayar-nominal-baru" required min="0" step="100" class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-white font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <p class="text-[11px] text-slate-400 mt-1">Masukkan total akumulasi uang yang sudah diterima dari pelanggan.</p>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeBayarModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition">Simpan Pembayaran</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi Hapus -->
+  <div id="modal-hapus" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-midnight-900 border border-slate-700 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+      <h3 class="text-lg font-bold text-white">Hapus Transaksi?</h3>
+      <p id="modal-hapus-info" class="text-sm text-slate-300 mt-2"></p>
+      <div class="flex justify-end gap-2 mt-6">
+        <button type="button" onclick="closeHapusModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition">Batal</button>
+        <button type="button" id="btn-confirm-hapus" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold transition">Ya, Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY_TX = 'midnight_topup_transactions_v1';
+    const STORAGE_KEY_SETTINGS = 'midnight_topup_settings_v1';
+    const STORAGE_KEY_CLOUD = 'midnight_topup_cloud_v1';
+    const DENDA_HARIAN = 2000;
+
+    let settings = {
+      modalAwal: 3000000,
+      saldoAwal: 3000000
+    };
+
+    let cloudConfig = {
+      scriptUrl: '',
+      operatorName: '',
+      autoSync: true
+    };
+
+    let transactions = [];
+    let isSyncing = false;
+    let syncTimer = null;
+
+    const defaultTransactions = [
+      {
+        id: 'MT-0001',
+        tanggal: getTodayStr(),
+        pelanggan: 'Haris Mirza',
+        produk: 'Saldo Mitra Pengemudi Grab',
+        nominal: 150000,
+        admin: 2000,
+        modal: 150500,
+        metode: 'Tunai',
+        status: 'Sukses',
+        dibayar: 152000,
+        jatuhTempo: '',
+        tujuan: 'Driver Grab #8812',
+        catatan: 'Topup saldo driver Grab'
+      },
+      {
+        id: 'MT-0002',
+        tanggal: getTodayStr(),
+        pelanggan: 'Arif Prabu',
+        produk: 'Saldo Mitra Pengemudi Grab',
+        nominal: 150000,
+        admin: 2000,
+        modal: 150500,
+        metode: 'Tunai',
+        status: 'Sukses',
+        dibayar: 152000,
+        jatuhTempo: '',
+        tujuan: 'Driver Grab #4409',
+        catatan: 'Topup saldo driver Grab'
+      }
+    ];
+
+    function getTodayStr() {
+      const d = new Date();
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function loadData() {
+      try {
+        const savedSettings = localStorage.getItem(STORAGE_KEY_SETTINGS);
+        if (savedSettings) settings = JSON.parse(savedSettings);
+
+        const savedCloud = localStorage.getItem(STORAGE_KEY_CLOUD);
+        if (savedCloud) cloudConfig = { ...cloudConfig, ...JSON.parse(savedCloud) };
+
+        const savedTx = localStorage.getItem(STORAGE_KEY_TX);
+        if (savedTx) {
+          transactions = JSON.parse(savedTx);
+        } else {
+          transactions = [...defaultTransactions];
+          saveData(false);
+        }
+      } catch (e) {
+        transactions = [...defaultTransactions];
+      }
+      updateCloudUI();
+    }
+
+    function saveData(triggerPush = true, payloadOverride = null) {
+      localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(settings));
+      localStorage.setItem(STORAGE_KEY_TX, JSON.stringify(transactions));
+      localStorage.setItem(STORAGE_KEY_CLOUD, JSON.stringify(cloudConfig));
+
+      if (triggerPush && cloudConfig.scriptUrl) {
+        pushToCloud(payloadOverride);
+      }
+    }
+
+    // ==================== GOOGLE SHEETS SYNC (6 USERS) ====================
+    function updateCloudUI(syncNote = '') {
+      const pill = document.getElementById('sync-status-pill');
+      const banner = document.getElementById('cloud-status-banner');
+      const statusText = document.getElementById('cloud-status-text');
+
+      if (!cloudConfig.scriptUrl) {
+        pill.textContent = 'Lokal';
+        pill.className = 'text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+        banner.className = 'bg-midnight-900 border border-amber-500/30 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs';
+        statusText.textContent = 'Mode Lokal aktif. Hubungkan Web App URL Google Sheets agar 6 pengguna saling terhubung otomatis.';
+        return;
+      }
+
+      pill.textContent = isSyncing ? 'Sync...' : 'Sheets Aktif';
+      pill.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+      banner.className = 'bg-midnight-900 border border-emerald-500/30 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs';
+      const opLabel = cloudConfig.operatorName ? ` (${cloudConfig.operatorName})` : '';
+      statusText.textContent = syncNote
+        ? `${syncNote}${opLabel}`
+        : `Terhubung ke Google Sheets pusat untuk 6 pengguna${opLabel}.`;
+    }
+
+    function openCloudModal() {
+      document.getElementById('cloud-script-url').value = cloudConfig.scriptUrl || '';
+      document.getElementById('cloud-operator-name').value = cloudConfig.operatorName || '';
+      document.getElementById('cloud-auto-sync').value = String(Boolean(cloudConfig.autoSync));
+      const modal = document.getElementById('modal-cloud');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeCloudModal() {
+      const modal = document.getElementById('modal-cloud');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function saveCloudConfig(e) {
+      e.preventDefault();
+      cloudConfig.scriptUrl = document.getElementById('cloud-script-url').value.trim();
+      cloudConfig.operatorName = document.getElementById('cloud-operator-name').value.trim();
+      cloudConfig.autoSync = document.getElementById('cloud-auto-sync').value === 'true';
+      localStorage.setItem(STORAGE_KEY_CLOUD, JSON.stringify(cloudConfig));
+      setupAutoSyncTimer();
+      closeCloudModal();
+      updateCloudUI();
+      if (cloudConfig.scriptUrl) {
+        await pullFromCloud(true);
+      } else {
+        showToast('Koneksi Google Sheets dikosongkan (mode lokal)');
+      }
+    }
+
+    async function pullFromCloud(notify = false) {
+      if (!cloudConfig.scriptUrl || isSyncing) return;
+      isSyncing = true;
+      updateCloudUI('Menarik data terbaru dari Google Sheets...');
+      try {
+        const sep = cloudConfig.scriptUrl.includes('?') ? '&' : '?';
+        const res = await fetch(`${cloudConfig.scriptUrl}${sep}t=${Date.now()}`, { method: 'GET' });
+        const json = await res.json();
+        if (json && json.ok && Array.isArray(json.transactions)) {
+          transactions = json.transactions;
+          if (json.settings) {
+            settings = {
+              modalAwal: Number(json.settings.modalAwal ?? settings.modalAwal),
+              saldoAwal: Number(json.settings.saldoAwal ?? settings.saldoAwal)
+            };
+          }
+          localStorage.setItem(STORAGE_KEY_TX, JSON.stringify(transactions));
+          localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(settings));
+          renderAll();
+          updateCloudUI(`Tersinkronisasi pukul ${new Date().toLocaleTimeString('id-ID')}`);
+          if (notify) showToast('Data berhasil disinkronkan dari Google Sheets');
+        } else {
+          updateCloudUI('Gagal membaca respon Google Sheets');
+          if (notify) showToast('Respon Google Sheets tidak valid', 'error');
+        }
+      } catch (err) {
+        updateCloudUI('Tidak dapat menjangkau Google Sheets (cek URL/internet)');
+        if (notify) showToast('Gagal sinkronisasi dengan Google Sheets', 'error');
+      } finally {
+        isSyncing = false;
+        updateCloudUI();
+      }
+    }
+
+    async function pushToCloud(payloadOverride = null) {
+      if (!cloudConfig.scriptUrl || isSyncing) return;
+      isSyncing = true;
+      updateCloudUI('Mengirim pembaruan ke Google Sheets...');
+      try {
+        const body = payloadOverride || {
+          action: 'syncAll',
+          transactions,
+          settings
+        };
+        const res = await fetch(cloudConfig.scriptUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(body)
+        });
+        const json = await res.json();
+        if (json && json.ok && Array.isArray(json.transactions)) {
+          transactions = json.transactions;
+          localStorage.setItem(STORAGE_KEY_TX, JSON.stringify(transactions));
+          renderAll();
+          updateCloudUI(`Tersimpan ke Sheets pukul ${new Date().toLocaleTimeString('id-ID')}`);
+        }
+      } catch (err) {
+        updateCloudUI('Gagal kirim ke Google Sheets (tersimpan di lokal)');
+      } finally {
+        isSyncing = false;
+        updateCloudUI();
+      }
+    }
+
+    async function pushAllToCloud() {
+      if (!cloudConfig.scriptUrl) {
+        showToast('Isi Web App URL terlebih dahulu', 'error');
+        return;
+      }
+      await pushToCloud({ action: 'syncAll', transactions, settings });
+      showToast('Seluruh data lokal dikirim ke Google Sheets');
+    }
+
+    function setupAutoSyncTimer() {
+      if (syncTimer) {
+        clearInterval(syncTimer);
+        syncTimer = null;
+      }
+      if (cloudConfig.scriptUrl && cloudConfig.autoSync) {
+        syncTimer = setInterval(() => {
+          if (!document.hidden) pullFromCloud(false);
+        }, 20000);
+      }
+    }
+
+    // ==================== CALCULATIONS ====================
+    function formatRp(num) {
+      return 'Rp' + Number(num || 0).toLocaleString('id-ID');
+    }
+
+    function calcLateDays(dueDateStr) {
+      if (!dueDateStr) return 0;
+      const today = new Date(getTodayStr() + 'T00:00:00');
+      const due = new Date(dueDateStr + 'T00:00:00');
+      const diffMs = today - due;
+      const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+      return diffDays > 0 ? diffDays : 0;
+    }
+
+    function enrichTx(tx) {
+      const totalTagihan = Number(tx.nominal) + Number(tx.admin);
+      const omzet = totalTagihan;
+      const keuntungan = omzet - Number(tx.modal);
+      const dibayar = Number(tx.dibayar || 0);
+      const isActivePiutang = tx.status === 'Piutang';
+      const sisaPokok = isActivePiutang ? Math.max(0, totalTagihan - dibayar) : 0;
+      const hariTelat = (isActivePiutang && sisaPokok > 0) ? calcLateDays(tx.jatuhTempo) : 0;
+      const totalDenda = hariTelat * DENDA_HARIAN;
+      const totalKewajiban = sisaPokok + totalDenda;
+      return {
+        ...tx,
+        totalTagihan,
+        omzet,
+        keuntungan,
+        sisaPokok,
+        hariTelat,
+        totalDenda,
+        totalKewajiban
+      };
+    }
+
+    function computeCustomerSummaries(enriched) {
+      const map = new Map();
+      enriched.forEach(t => {
+        const cleanName = (t.pelanggan || 'Tanpa Nama').trim().replace(/\s+/g, ' ');
+        const key = cleanName.toLowerCase();
+        if (!map.has(key)) {
+          map.set(key, {
+            nama: cleanName,
+            txCount: 0,
+            suksesCount: 0,
+            piutangCount: 0,
+            volume: 0,
+            profit: 0,
+            sisaPiutang: 0
+          });
+        }
+        const entry = map.get(key);
+        entry.txCount += 1;
+        if (t.status === 'Sukses') entry.suksesCount += 1;
+        if (t.status === 'Piutang') entry.piutangCount += 1;
+        if (t.status !== 'Dibatalkan' && t.status !== 'Refund' && t.status !== 'Gagal') {
+          entry.volume += t.totalTagihan;
+          entry.profit += t.keuntungan;
+        }
+        entry.sisaPiutang += t.sisaPokok;
+      });
+      return Array.from(map.values());
+    }
+
+    function getWeekStartDate(dateStr) {
+      const base = dateStr ? new Date(dateStr + 'T00:00:00') : new Date(getTodayStr() + 'T00:00:00');
+      const day = base.getDay();
+      const diffToMonday = day === 0 ? -6 : 1 - day;
+      const monday = new Date(base);
+      monday.setDate(base.getDate() + diffToMonday);
+      return monday;
+    }
+
+    function formatIsoDate(d) {
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function computePeriodSummaries(enriched, mode = 'mingguan') {
+      const map = new Map();
+      const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+      enriched.forEach(t => {
+        const rawDate = t.tanggal || getTodayStr();
+        let key, label, rangeText, sortKey;
+
+        if (mode === 'bulanan') {
+          const d = new Date(rawDate + 'T00:00:00');
+          const y = d.getFullYear();
+          const m = d.getMonth();
+          key = `${y}-${String(m + 1).padStart(2, '0')}`;
+          label = `${monthNames[m]} ${y}`;
+          const firstDay = new Date(y, m, 1);
+          const lastDay = new Date(y, m + 1, 0);
+          rangeText = `${formatIsoDate(firstDay)} s/d ${formatIsoDate(lastDay)}`;
+          sortKey = key;
+        } else {
+          const monday = getWeekStartDate(rawDate);
+          const sunday = new Date(monday);
+          sunday.setDate(monday.getDate() + 6);
+          const monIso = formatIsoDate(monday);
+          const sunIso = formatIsoDate(sunday);
+          key = monIso;
+          label = `Minggu (${monIso})`;
+          rangeText = `${monIso} s/d ${sunIso}`;
+          sortKey = monIso;
+        }
+
+        if (!map.has(key)) {
+          map.set(key, {
+            key,
+            label,
+            rangeText,
+            sortKey,
+            txCount: 0,
+            suksesCount: 0,
+            piutangCount: 0,
+            omzet: 0,
+            modal: 0,
+            profit: 0,
+            sisaPiutang: 0
+          });
+        }
+
+        const item = map.get(key);
+        item.txCount += 1;
+        if (t.status === 'Sukses') item.suksesCount += 1;
+        if (t.status === 'Piutang') item.piutangCount += 1;
+        if (t.status === 'Sukses' || t.status === 'Piutang') {
+          item.omzet += t.omzet;
+          item.modal += Number(t.modal || 0);
+          item.profit += t.keuntungan;
+        }
+        item.sisaPiutang += t.sisaPokok;
+      });
+
+      return Array.from(map.values()).sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+    }
+
+    let periodeMode = 'mingguan';
+
+    function switchPeriodeMode(mode) {
+      periodeMode = mode;
+      const btnM = document.getElementById('btn-mode-mingguan');
+      const btnB = document.getElementById('btn-mode-bulanan');
+      if (mode === 'mingguan') {
+        btnM.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition';
+        btnB.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+        document.getElementById('periode-table-title').textContent = 'Rincian Rekap Mingguan';
+      } else {
+        btnB.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition';
+        btnM.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+        document.getElementById('periode-table-title').textContent = 'Rincian Rekap Bulanan';
+      }
+      renderAll();
+    }
+
+    // ==================== UI & TABS ====================
+    function switchTab(tabName) {
+      ['dashboard', 'transaksi', 'pelanggan', 'periode', 'piutang'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.add('hidden');
+        const btn = document.getElementById(`tab-btn-${t}`);
+        btn.classList.remove('bg-indigo-600', 'text-white', 'shadow');
+        btn.classList.add('text-slate-400', 'hover:text-white');
+      });
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+      activeBtn.classList.add('bg-indigo-600', 'text-white', 'shadow');
+      activeBtn.classList.remove('text-slate-400', 'hover:text-white');
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colorClass = type === 'success'
+        ? 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200'
+        : 'bg-rose-950/95 border-rose-500/40 text-rose-200';
+      el.className = `pointer-events-auto border px-4 py-3 rounded-xl shadow-xl text-sm font-medium backdrop-blur-md transition-all ${colorClass}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    // ==================== RENDER FUNCTIONS ====================
+    function renderAll() {
+      const enriched = transactions.map(enrichTx);
+      const customers = computeCustomerSummaries(enriched);
+      const periods = computePeriodSummaries(enriched, periodeMode);
+      renderDashboard(enriched, customers);
+      renderTransaksiTable(enriched);
+      renderPelangganTable(customers);
+      renderPeriodeTable(periods);
+      renderPiutangTable(enriched);
+    }
+
+    function renderDashboard(enriched, customers) {
+      const validTx = enriched.filter(t => t.status === 'Sukses' || t.status === 'Piutang');
+      const suksesTx = enriched.filter(t => t.status === 'Sukses');
+      const piutangTx = enriched.filter(t => t.status === 'Piutang');
+
+      const totalOmzet = validTx.reduce((s, t) => s + t.omzet, 0);
+      const totalModal = validTx.reduce((s, t) => s + Number(t.modal || 0), 0);
+      const totalKeuntungan = validTx.reduce((s, t) => s + t.keuntungan, 0);
+      const totalAdmin = validTx.reduce((s, t) => s + Number(t.admin || 0), 0);
+
+      const modalSukses = suksesTx.reduce((s, t) => s + Number(t.modal || 0), 0);
+      const saldoSaatIni = Number(settings.saldoAwal || 0) - modalSukses;
+
+      const piutangPokok = piutangTx.reduce((s, t) => s + t.sisaPokok, 0);
+      const totalDenda = piutangTx.reduce((s, t) => s + t.totalDenda, 0);
+      const totalKewajiban = piutangTx.reduce((s, t) => s + t.totalKewajiban, 0);
+      const pembayaranPiutang = piutangTx.reduce((s, t) => s + Number(t.dibayar || 0), 0);
+
+      document.getElementById('input-modal-awal').value = settings.modalAwal;
+      document.getElementById('input-saldo-awal').value = settings.saldoAwal;
+      document.getElementById('dash-saldo-saat-ini').textContent = formatRp(saldoSaatIni);
+
+      document.getElementById('dash-total-omzet').textContent = formatRp(totalOmzet);
+      document.getElementById('dash-total-modal').textContent = formatRp(totalModal);
+      document.getElementById('dash-total-keuntungan').textContent = formatRp(totalKeuntungan);
+      document.getElementById('dash-total-admin').textContent = formatRp(totalAdmin);
+
+      document.getElementById('dash-count-total').textContent = enriched.length;
+      document.getElementById('dash-count-sukses').textContent = suksesTx.length;
+      document.getElementById('dash-count-piutang').textContent = piutangTx.length;
+
+      document.getElementById('dash-piutang-pokok').textContent = formatRp(piutangPokok);
+      document.getElementById('dash-total-denda').textContent = formatRp(totalDenda);
+      document.getElementById('dash-total-kewajiban').textContent = formatRp(totalKewajiban);
+      document.getElementById('dash-pembayaran-piutang').textContent = formatRp(pembayaranPiutang);
+
+      const badge = document.getElementById('badge-piutang-count');
+      if (piutangTx.length > 0) {
+        badge.textContent = piutangTx.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      const byTxCount = [...customers].sort((a, b) => b.txCount - a.txCount || b.volume - a.volume).slice(0, 5);
+      const byVolume = [...customers].sort((a, b) => b.volume - a.volume || b.txCount - a.txCount).slice(0, 5);
+
+      document.getElementById('dash-top-tx-list').innerHTML = byTxCount.length
+        ? byTxCount.map((c, i) => `
+            <div class="flex items-center justify-between bg-midnight-950/70 border border-slate-800/80 rounded-xl px-3.5 py-2.5">
+              <div class="flex items-center gap-2.5">
+                <span class="w-6 h-6 rounded-lg bg-indigo-500/15 text-indigo-300 text-xs font-bold flex items-center justify-center">${i + 1}</span>
+                <span class="font-medium text-white">${c.nama}</span>
+              </div>
+              <span class="text-xs font-bold text-indigo-300">${c.txCount} transaksi</span>
+            </div>
+          `).join('')
+        : `<p class="text-slate-500 text-xs">Belum ada data pelanggan.</p>`;
+
+      document.getElementById('dash-top-vol-list').innerHTML = byVolume.length
+        ? byVolume.map((c, i) => `
+            <div class="flex items-center justify-between bg-midnight-950/70 border border-slate-800/80 rounded-xl px-3.5 py-2.5">
+              <div class="flex items-center gap-2.5">
+                <span class="w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-300 text-xs font-bold flex items-center justify-center">${i + 1}</span>
+                <span class="font-medium text-white">${c.nama}</span>
+              </div>
+              <span class="text-xs font-bold text-emerald-400">${formatRp(c.volume)}</span>
+            </div>
+          `).join('')
+        : `<p class="text-slate-500 text-xs">Belum ada data volume pelanggan.</p>`;
+    }
+
+    function renderPelangganTable(customers) {
+      const tbody = document.getElementById('pelanggan-table-body');
+      if (!tbody) return;
+
+      const q = (document.getElementById('search-pelanggan')?.value || '').toLowerCase().trim();
+      const sortBy = document.getElementById('sort-pelanggan')?.value || 'txCount';
+
+      const list = customers
+        .filter(c => !q || c.nama.toLowerCase().includes(q))
+        .sort((a, b) => {
+          if (sortBy === 'volume') return b.volume - a.volume || b.txCount - a.txCount;
+          if (sortBy === 'profit') return b.profit - a.profit || b.volume - a.volume;
+          if (sortBy === 'piutang') return b.sisaPiutang - a.sisaPiutang || b.volume - a.volume;
+          return b.txCount - a.txCount || b.volume - a.volume;
+        });
+
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-500 text-sm">Belum ada data pelanggan yang cocok.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map((c, idx) => `
+        <tr class="hover:bg-midnight-800/50 transition">
+          <td class="py-3 px-4 text-center font-bold text-slate-400">${idx + 1}</td>
+          <td class="py-3 px-4 font-semibold text-white">${c.nama}</td>
+          <td class="py-3 px-4 text-center font-bold text-indigo-300">${c.txCount}</td>
+          <td class="py-3 px-4 text-center text-xs whitespace-nowrap">
+            <span class="text-emerald-400 font-semibold">${c.suksesCount}</span>
+            <span class="text-slate-500 mx-1">/</span>
+            <span class="text-amber-400 font-semibold">${c.piutangCount}</span>
+          </td>
+          <td class="py-3 px-4 text-right font-semibold text-white whitespace-nowrap">${formatRp(c.volume)}</td>
+          <td class="py-3 px-4 text-right font-semibold ${c.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'} whitespace-nowrap">${formatRp(c.profit)}</td>
+          <td class="py-3 px-4 text-right font-semibold ${c.sisaPiutang > 0 ? 'text-amber-400' : 'text-slate-500'} whitespace-nowrap">${formatRp(c.sisaPiutang)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderPeriodeTable(periods) {
+      const tbody = document.getElementById('periode-table-body');
+      if (!tbody) return;
+
+      const totalOmzet = periods.reduce((s, p) => s + p.omzet, 0);
+      const totalProfit = periods.reduce((s, p) => s + p.profit, 0);
+      const totalPiutang = periods.reduce((s, p) => s + p.sisaPiutang, 0);
+
+      document.getElementById('periode-total-count').textContent = periods.length;
+      document.getElementById('periode-label-info').textContent = periodeMode === 'mingguan' ? 'Periode mingguan (Senin–Minggu)' : 'Periode bulan kalender';
+      document.getElementById('periode-total-omzet').textContent = formatRp(totalOmzet);
+      document.getElementById('periode-total-profit').textContent = formatRp(totalProfit);
+      document.getElementById('periode-total-piutang').textContent = formatRp(totalPiutang);
+
+      if (periods.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-500 text-sm">Belum ada data transaksi untuk direkap.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = periods.map(p => `
+        <tr class="hover:bg-midnight-800/50 transition">
+          <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">${p.label}</td>
+          <td class="py-3 px-4 text-xs text-slate-400 whitespace-nowrap">${p.rangeText}</td>
+          <td class="py-3 px-4 text-center font-bold text-indigo-300">${p.txCount}</td>
+          <td class="py-3 px-4 text-center text-xs whitespace-nowrap">
+            <span class="text-emerald-400 font-semibold">${p.suksesCount} Sukses</span>
+            <span class="text-slate-500 mx-1">/</span>
+            <span class="text-amber-400 font-semibold">${p.piutangCount} Piutang</span>
+          </td>
+          <td class="py-3 px-4 text-right font-semibold text-white whitespace-nowrap">${formatRp(p.omzet)}</td>
+          <td class="py-3 px-4 text-right text-slate-300 whitespace-nowrap">${formatRp(p.modal)}</td>
+          <td class="py-3 px-4 text-right font-semibold ${p.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'} whitespace-nowrap">${formatRp(p.profit)}</td>
+          <td class="py-3 px-4 text-right font-semibold ${p.sisaPiutang > 0 ? 'text-amber-400' : 'text-slate-500'} whitespace-nowrap">${formatRp(p.sisaPiutang)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderPiutangTable(enriched) {
+      const piutangList = enriched.filter(t => t.status === 'Piutang');
+      const tbody = document.getElementById('piutang-table-body');
+
+      if (piutangList.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="12" class="py-10 text-center text-slate-500 text-sm">Tidak ada transaksi berstatus Piutang saat ini.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = piutangList.map(t => {
+        const isLunas = t.sisaPokok <= 0;
+        const statusBadge = isLunas
+          ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">LUNAS</span>`
+          : `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">BELUM LUNAS</span>`;
+        return `
+          <tr class="hover:bg-midnight-800/50 transition">
+            <td class="py-3 px-4 whitespace-nowrap text-xs text-slate-300">${t.tanggal}</td>
+            <td class="py-3 px-4">
+              <div class="font-medium text-white">${t.pelanggan}</div>
+              <div class="text-xs font-semibold text-indigo-300">${t.id}</div>
+            </td>
+            <td class="py-3 px-4">
+              <div class="text-sm text-slate-200">${t.produk}</div>
+              ${t.tujuan ? `<div class="text-[11px] text-slate-400">${t.tujuan}</div>` : ''}
+            </td>
+            <td class="py-3 px-4 text-right font-medium text-white whitespace-nowrap">${formatRp(t.totalTagihan)}</td>
+            <td class="py-3 px-4 text-right text-emerald-400 whitespace-nowrap">${formatRp(t.dibayar)}</td>
+            <td class="py-3 px-4 text-right font-semibold ${t.sisaPokok > 0 ? 'text-amber-400' : 'text-slate-500'} whitespace-nowrap">${formatRp(t.sisaPokok)}</td>
+            <td class="py-3 px-4 text-center text-xs text-slate-300 whitespace-nowrap">${t.jatuhTempo || '-'}</td>
+            <td class="py-3 px-4 text-center text-xs font-semibold ${t.hariTelat > 0 ? 'text-rose-400' : 'text-slate-500'} whitespace-nowrap">${t.hariTelat} hr</td>
+            <td class="py-3 px-4 text-right font-semibold ${t.totalDenda > 0 ? 'text-rose-400' : 'text-slate-500'} whitespace-nowrap">${formatRp(t.totalDenda)}</td>
+            <td class="py-3 px-4 text-right font-bold text-white whitespace-nowrap">${formatRp(t.totalKewajiban)}</td>
+            <td class="py-3 px-4 text-center whitespace-nowrap">${statusBadge}</td>
+            <td class="py-3 px-4 text-center whitespace-nowrap">
+              <button onclick="openBayarModal('${t.id}')" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">
+                Catat Pembayaran
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderTransaksiTable(enriched) {
+      const query = (document.getElementById('search-tx')?.value || '').toLowerCase().trim();
+      const statusFilter = document.getElementById('filter-status')?.value || 'ALL';
+      const tbody = document.getElementById('tx-table-body');
+      if (!tbody) return;
+
+      const filtered = enriched.filter(t => {
+        const matchesStatus = statusFilter === 'ALL' || t.status === statusFilter;
+        const hay = `${t.id} ${t.pelanggan} ${t.produk} ${t.tujuan || ''} ${t.catatan || ''}`.toLowerCase();
+        const matchesQuery = !query || hay.includes(query);
+        return matchesStatus && matchesQuery;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="11" class="py-8 text-center text-slate-500 text-sm">Tidak ada transaksi yang sesuai.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(t => {
+        const statusStyleMap = {
+          Sukses: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+          Piutang: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+          Menunggu: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+          Gagal: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+          Dibatalkan: 'bg-slate-700/50 text-slate-300 border-slate-600',
+          Refund: 'bg-purple-500/15 text-purple-300 border-purple-500/30'
+        };
+        const badgeCls = statusStyleMap[t.status] || 'bg-slate-800 text-slate-300 border-slate-700';
+
+        return `
+          <tr class="hover:bg-midnight-800/50 transition">
+            <td class="py-3 px-4 whitespace-nowrap">
+              <div class="font-semibold text-indigo-300 text-xs">${t.id}</div>
+              <div class="text-xs text-slate-400">${t.tanggal}</div>
+            </td>
+            <td class="py-3 px-4">
+              <div class="font-medium text-white">${t.pelanggan}</div>
+              <div class="text-xs text-slate-400">${t.produk} • ${t.metode}</div>
+              ${t.tujuan ? `<div class="text-[11px] text-indigo-300/80">Tujuan: ${t.tujuan}</div>` : ''}
+              ${t.catatan ? `<div class="text-[11px] text-slate-400">Catatan: ${t.catatan}</div>` : ''}
+            </td>
+            <td class="py-3 px-4 text-right font-medium text-white whitespace-nowrap">${formatRp(t.totalTagihan)}</td>
+            <td class="py-3 px-4 text-right text-slate-300 whitespace-nowrap">${formatRp(t.modal)}</td>
+            <td class="py-3 px-4 text-right font-semibold ${t.keuntungan >= 0 ? 'text-emerald-400' : 'text-rose-400'} whitespace-nowrap">${formatRp(t.keuntungan)}</td>
+            <td class="py-3 px-4 text-center whitespace-nowrap">
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${badgeCls}">${t.status}</span>
+            </td>
+            <td class="py-3 px-4 text-right text-emerald-400 whitespace-nowrap">${formatRp(t.dibayar)}</td>
+            <td class="py-3 px-4 text-right font-semibold ${t.sisaPokok > 0 ? 'text-amber-400' : 'text-slate-500'} whitespace-nowrap">${formatRp(t.sisaPokok)}</td>
+            <td class="py-3 px-4 text-right font-semibold ${t.totalDenda > 0 ? 'text-rose-400' : 'text-slate-500'} whitespace-nowrap">${formatRp(t.totalDenda)}</td>
+            <td class="py-3 px-4 text-right font-bold text-white whitespace-nowrap">${formatRp(t.totalKewajiban)}</td>
+            <td class="py-3 px-4 text-center whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <button onclick="editTx('${t.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition">Edit</button>
+                <button onclick="openHapusModal('${t.id}')" class="px-2.5 py-1 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 text-xs font-medium transition">Hapus</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ==================== FORM & ACTIONS ====================
+    function updateInitialSettings() {
+      settings.modalAwal = Number(document.getElementById('input-modal-awal').value || 0);
+      settings.saldoAwal = Number(document.getElementById('input-saldo-awal').value || 0);
+      saveData(true, { action: 'settings', settings });
+      renderAll();
+      showToast('Posisi modal & saldo awal diperbarui');
+    }
+
+    function autoCalcPayment() {
+      const status = document.getElementById('tx-status').value;
+      const nom = Number(document.getElementById('tx-nominal').value || 0);
+      const adm = Number(document.getElementById('tx-admin').value || 0);
+      if (status === 'Sukses') {
+        document.getElementById('tx-dibayar').value = nom + adm;
+      }
+    }
+
+    function handleStatusChange() {
+      const status = document.getElementById('tx-status').value;
+      const nom = Number(document.getElementById('tx-nominal').value || 0);
+      const adm = Number(document.getElementById('tx-admin').value || 0);
+      if (status === 'Sukses') {
+        document.getElementById('tx-dibayar').value = nom + adm;
+      } else if (status === 'Piutang' && !document.getElementById('tx-jatuh-tempo').value) {
+        document.getElementById('tx-jatuh-tempo').value = document.getElementById('tx-tanggal').value || getTodayStr();
+      }
+    }
+
+    function generateNextId() {
+      let maxNum = 0;
+      transactions.forEach(t => {
+        const match = /^MT-(\d+)$/.exec(t.id);
+        if (match) {
+          const n = parseInt(match[1], 10);
+          if (n > maxNum) maxNum = n;
+        }
+      });
+      return 'MT-' + String(maxNum + 1).padStart(4, '0');
+    }
+
+    function appendOperatorToNote(noteText) {
+      const op = (cloudConfig.operatorName || '').trim();
+      if (!op) return noteText;
+      if (noteText.toLowerCase().includes(op.toLowerCase())) return noteText;
+      return noteText ? `${noteText} [${op}]` : `[${op}]`;
+    }
+
+    function handleTxSubmit(e) {
+      e.preventDefault();
+      const editId = document.getElementById('tx-edit-id').value;
+      const rawNote = document.getElementById('tx-catatan').value.trim();
+      const payload = {
+        id: editId || generateNextId(),
+        tanggal: document.getElementById('tx-tanggal').value,
+        pelanggan: document.getElementById('tx-pelanggan').value.trim(),
+        produk: document.getElementById('tx-produk').value,
+        nominal: Number(document.getElementById('tx-nominal').value || 0),
+        admin: Number(document.getElementById('tx-admin').value || 0),
+        modal: Number(document.getElementById('tx-modal').value || 0),
+        metode: document.getElementById('tx-metode').value,
+        status: document.getElementById('tx-status').value,
+        dibayar: Number(document.getElementById('tx-dibayar').value || 0),
+        jatuhTempo: document.getElementById('tx-jatuh-tempo').value,
+        tujuan: document.getElementById('tx-tujuan').value.trim(),
+        catatan: appendOperatorToNote(rawNote)
+      };
+
+      if (editId) {
+        const idx = transactions.findIndex(t => t.id === editId);
+        if (idx !== -1) transactions[idx] = payload;
+        showToast(`Transaksi ${editId} berhasil diperbarui`);
+      } else {
+        transactions.unshift(payload);
+        showToast(`Transaksi ${payload.id} berhasil ditambahkan`);
+      }
+
+      saveData(true, { action: 'upsert', transaction: payload, settings });
+      resetForm();
+      renderAll();
+    }
+
+    function editTx(id) {
+      const tx = transactions.find(t => t.id === id);
+      if (!tx) return;
+      document.getElementById('tx-edit-id').value = tx.id;
+      document.getElementById('tx-tanggal').value = tx.tanggal;
+      document.getElementById('tx-pelanggan').value = tx.pelanggan;
+      document.getElementById('tx-produk').value = tx.produk;
+      document.getElementById('tx-nominal').value = tx.nominal;
+      document.getElementById('tx-admin').value = tx.admin;
+      document.getElementById('tx-modal').value = tx.modal;
+      document.getElementById('tx-metode').value = tx.metode;
+      document.getElementById('tx-status').value = tx.status;
+      document.getElementById('tx-dibayar').value = tx.dibayar;
+      document.getElementById('tx-jatuh-tempo').value = tx.jatuhTempo || '';
+      document.getElementById('tx-tujuan').value = tx.tujuan || '';
+      document.getElementById('tx-catatan').value = tx.catatan || '';
+
+      document.getElementById('form-title').textContent = `Edit Transaksi (${tx.id})`;
+      document.getElementById('btn-submit-tx').textContent = 'Simpan Perubahan';
+      document.getElementById('btn-cancel-edit').classList.remove('hidden');
+      switchTab('transaksi');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetForm() {
+      document.getElementById('tx-form').reset();
+      document.getElementById('tx-edit-id').value = '';
+      document.getElementById('tx-tanggal').value = getTodayStr();
+      document.getElementById('tx-admin').value = 2000;
+      document.getElementById('form-title').textContent = 'Tambah Transaksi Baru';
+      document.getElementById('btn-submit-tx').textContent = '+ Simpan Transaksi';
+      document.getElementById('btn-cancel-edit').classList.add('hidden');
+    }
+
+    // ==================== MODALS ====================
+    function openBayarModal(id) {
+      const tx = transactions.find(t => t.id === id);
+      if (!tx) return;
+      const enriched = enrichTx(tx);
+      document.getElementById('bayar-tx-id').value = tx.id;
+      document.getElementById('bayar-nominal-baru').value = tx.dibayar;
+      document.getElementById('modal-bayar-info').textContent = `${tx.pelanggan} (${tx.id}) — Total Tagihan: ${formatRp(enriched.totalTagihan)} | Denda: ${formatRp(enriched.totalDenda)}`;
+      const modal = document.getElementById('modal-bayar');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeBayarModal() {
+      const modal = document.getElementById('modal-bayar');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function submitQuickPayment(e) {
+      e.preventDefault();
+      const id = document.getElementById('bayar-tx-id').value;
+      const nominalBaru = Number(document.getElementById('bayar-nominal-baru').value || 0);
+      const idx = transactions.findIndex(t => t.id === id);
+      if (idx === -1) return;
+
+      transactions[idx].dibayar = nominalBaru;
+      const totalTagihan = Number(transactions[idx].nominal) + Number(transactions[idx].admin);
+      if (nominalBaru >= totalTagihan && totalTagihan > 0) {
+        transactions[idx].status = 'Sukses';
+        showToast(`Pembayaran penuh diterima. Status ${id} otomatis menjadi Sukses.`);
+      } else {
+        showToast(`Pembayaran untuk ${id} diperbarui menjadi ${formatRp(nominalBaru)}`);
+      }
+
+      saveData(true, { action: 'upsert', transaction: transactions[idx], settings });
+      closeBayarModal();
+      renderAll();
+    }
+
+    function openHapusModal(id) {
+      const tx = transactions.find(t => t.id === id);
+      if (!tx) return;
+      document.getElementById('modal-hapus-info').textContent = `Apakah Anda yakin ingin menghapus transaksi ${tx.id} milik ${tx.pelanggan} (${formatRp(Number(tx.nominal) + Number(tx.admin))})?`;
+      const btn = document.getElementById('btn-confirm-hapus');
+      btn.onclick = () => {
+        transactions = transactions.filter(t => t.id !== id);
+        saveData(true, { action: 'delete', id });
+        closeHapusModal();
+        renderAll();
+        showToast(`Transaksi ${id} dihapus`);
+      };
+      const modal = document.getElementById('modal-hapus');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeHapusModal() {
+      const modal = document.getElementById('modal-hapus');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // ==================== EXPORT CSV & JSON IMPORT/EXPORT ====================
+    function exportCSV() {
+      const enriched = transactions.map(enrichTx);
+      const headers = ['ID', 'Tanggal', 'Pelanggan', 'Produk', 'Tujuan', 'Nominal', 'Admin', 'Total Tagihan', 'Modal', 'Keuntungan', 'Metode', 'Status', 'Dibayar', 'Sisa Pokok', 'Jatuh Tempo', 'Hari Telat', 'Total Denda', 'Total Kewajiban', 'Catatan'];
+      const rows = enriched.map(t => [
+        t.id, t.tanggal, `"${t.pelanggan}"`, `"${t.produk}"`, `"${(t.tujuan || '').replace(/"/g, '""')}"`,
+        t.nominal, t.admin, t.totalTagihan, t.modal, t.keuntungan, t.metode, t.status, t.dibayar,
+        t.sisaPokok, t.jatuhTempo || '', t.hariTelat, t.totalDenda, t.totalKewajiban,
+        `"${(t.catatan || '').replace(/"/g, '""')}"`
+      ]);
+      const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `MIDNIGHT_TOPUP_Pembukuan_${getTodayStr()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('File CSV berhasil diunduh');
+    }
+
+    function exportJSON() {
+      const backup = {
+        app: 'MIDNIGHT TOPUP',
+        exportedAt: new Date().toISOString(),
+        settings,
+        transactions
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `MIDNIGHT_TOPUP_Backup_${getTodayStr()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON berhasil diunduh');
+    }
+
+    function importJSON(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed.transactions)) {
+            showToast('Format file JSON tidak valid', 'error');
+            return;
+          }
+          transactions = parsed.transactions;
+          if (parsed.settings && typeof parsed.settings === 'object') {
+            settings = {
+              modalAwal: Number(parsed.settings.modalAwal ?? settings.modalAwal),
+              saldoAwal: Number(parsed.settings.saldoAwal ?? settings.saldoAwal)
+            };
+          }
+          saveData(true, { action: 'syncAll', transactions, settings });
+          renderAll();
+          showToast('Data berhasil dipulihkan dari JSON');
+        } catch (err) {
+          showToast('Gagal membaca file JSON', 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ==================== INIT ====================
+    window.addEventListener('DOMContentLoaded', async () => {
+      loadData();
+      document.getElementById('tx-tanggal').value = getTodayStr();
+      switchTab('dashboard');
+      renderAll();
+      setupAutoSyncTimer();
+      if (cloudConfig.scriptUrl) {
+        await pullFromCloud(false);
+      }
+    });
+  </script>
+</body>
+</html>
