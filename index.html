@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MIDNIGHT TOPUP — Pembukuan & Piutang Otomatis (6 User)</title>
+  <title>MIDNIGHT TOPUP — Pembukuan & Piutang Real-Time (6 User)</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -73,13 +74,13 @@
                 <h1 class="text-lg font-bold tracking-tight text-white leading-tight">MIDNIGHT TOPUP</h1>
                 <span id="sync-status-pill" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Lokal</span>
               </div>
-              <p class="text-xs text-slate-400">Pembukuan & Piutang Multi-User (6 Orang)</p>
+              <p class="text-xs text-slate-400">Pembukuan & Piutang Real-Time (6 Orang)</p>
             </div>
           </div>
           <!-- Mobile Actions -->
           <div class="flex sm:hidden items-center gap-1.5">
-            <button onclick="pullFromCloud(true)" class="px-2.5 py-2 rounded-xl bg-indigo-600/20 text-indigo-300 text-xs font-medium border border-indigo-500/30">Sync</button>
-            <button onclick="openCloudModal()" class="px-2.5 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs font-medium border border-slate-700">Sheets</button>
+            <button onclick="manualSyncNow(true)" class="px-2.5 py-2 rounded-xl bg-indigo-600/20 text-indigo-300 text-xs font-medium border border-indigo-500/30">Sync</button>
+            <button onclick="openCloudModal()" class="px-2.5 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs font-medium border border-slate-700">Cloud</button>
           </div>
         </div>
 
@@ -105,10 +106,10 @@
           </nav>
 
           <div class="hidden sm:flex items-center gap-2">
-            <button onclick="pullFromCloud(true)" id="btn-sync-cloud" class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 text-xs font-semibold border border-indigo-500/30 transition" title="Ambil data terbaru dari Google Sheets">
-              ↻ Sync Sheets
+            <button onclick="manualSyncNow(true)" id="btn-sync-cloud" class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 text-xs font-semibold border border-indigo-500/30 transition" title="Muat ulang data terbaru dari Cloud">
+              ↻ Sync Data
             </button>
-            <button onclick="openCloudModal()" class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition" title="Atur URL Google Sheets & Nama Petugas">
+            <button onclick="openCloudModal()" class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition" title="Atur Supabase Realtime / Google Sheets & Nama Petugas">
               ⚙ Koneksi Tim (6 User)
             </button>
             <button onclick="exportCSV()" class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-300 text-xs font-medium border border-emerald-500/30 transition" title="Unduh laporan CSV">
@@ -130,14 +131,14 @@
   <!-- Main Content -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
-    <!-- Banner Status Koneksi Google Sheets -->
+    <!-- Banner Status Koneksi Real-Time -->
     <div id="cloud-status-banner" class="bg-midnight-900 border border-amber-500/30 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
       <div class="flex items-center gap-2 text-amber-200">
-        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-        <span id="cloud-status-text">Mode Lokal aktif. Hubungkan Web App URL Google Sheets agar 6 pengguna saling terhubung otomatis.</span>
+        <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span id="cloud-status-text">Mode Lokal aktif. Hubungkan Supabase Realtime agar 6 pengguna saling update otomatis secara langsung.</span>
       </div>
       <button onclick="openCloudModal()" class="text-indigo-300 hover:text-indigo-200 font-semibold underline w-fit">
-        Atur Koneksi Google Sheets
+        Atur Koneksi Real-Time
       </button>
     </div>
 
@@ -279,7 +280,7 @@
         <div class="flex items-center justify-between mb-4">
           <div>
             <h2 id="form-title" class="text-base font-semibold text-white">Tambah Transaksi Baru</h2>
-            <p class="text-xs text-slate-400">Satu-satunya sumber input transaksi. Data lain & Google Sheets tim diperbarui otomatis.</p>
+            <p class="text-xs text-slate-400">Satu-satunya sumber input transaksi. Semua perangkat tim & rekap terupdate otomatis.</p>
           </div>
           <button type="button" id="btn-cancel-edit" onclick="resetForm()" class="hidden px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 transition">
             Batal Edit
@@ -584,41 +585,60 @@
 
   </main>
 
-  <!-- Modal Pengaturan Google Sheets (Multi-User 6 Orang) -->
+  <!-- Modal Pengaturan Cloud Real-Time (Supabase / Google Sheets) -->
   <div id="modal-cloud" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-    <div class="bg-midnight-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl">
-      <h3 class="text-lg font-bold text-white">Koneksi Google Sheets (Tim 6 Orang)</h3>
+    <div class="bg-midnight-900 border border-slate-700 rounded-2xl max-w-xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <h3 class="text-lg font-bold text-white">Koneksi Real-Time Tim (6 Orang)</h3>
       <p class="text-xs text-slate-400 mt-1">
-        Tempel Web App URL dari Google Apps Script agar 6 perangkat/anggota tim membaca dan menyimpan ke Google Sheets yang sama.
+        Gunakan <strong>Supabase Realtime</strong> agar perubahan transaksi & piutang langsung muncul otomatis di semua perangkat tim secara real-time.
       </p>
 
       <form onsubmit="saveCloudConfig(event)" class="mt-4 space-y-4">
         <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1">Web App URL Google Apps Script</label>
-          <input type="url" id="cloud-script-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <label class="block text-xs font-medium text-slate-300 mb-1">Provider Backend</label>
+          <select id="cloud-provider" onchange="toggleProviderFields()" class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="supabase">Supabase Realtime (Instan & Real-Time)</option>
+            <option value="sheets">Google Sheets / Apps Script</option>
+          </select>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div id="supabase-fields" class="space-y-3 bg-midnight-950/60 border border-slate-800 rounded-xl p-3.5">
           <div>
-            <label class="block text-xs font-medium text-slate-300 mb-1">Nama / Peran Petugas di HP Ini</label>
-            <input type="text" id="cloud-operator-name" placeholder="Contoh: Kasir 1 / Raka" class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <label class="block text-xs font-medium text-slate-300 mb-1">Supabase Project URL</label>
+            <input type="url" id="sb-url" placeholder="https://xxxxxxxxxxxx.supabase.co" class="w-full bg-midnight-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-300 mb-1">Auto-Sync Otomatis</label>
-            <select id="cloud-auto-sync" class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <option value="true">Aktif (Setiap 20 detik)</option>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Supabase Anon / Publishable Key</label>
+            <input type="text" id="sb-anon-key" placeholder="eyJ..." class="w-full bg-midnight-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div id="sheets-fields" class="hidden space-y-3 bg-midnight-950/60 border border-slate-800 rounded-xl p-3.5">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Web App URL Google Apps Script (/exec)</label>
+            <input type="url" id="cloud-script-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-midnight-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Auto-Sync Fallback (Google Sheets)</label>
+            <select id="cloud-auto-sync" class="w-full bg-midnight-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="true">Aktif (Setiap 15 detik)</option>
               <option value="false">Manual (Klik tombol Sync)</option>
             </select>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Nama / Peran Petugas di Perangkat Ini</label>
+          <input type="text" id="cloud-operator-name" placeholder="Contoh: Kasir 1 / Raka" class="w-full bg-midnight-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800">
           <button type="button" onclick="pushAllToCloud()" class="px-3 py-2 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 text-amber-200 text-xs font-semibold border border-amber-500/30 transition">
-            ↑ Kirim Data Lokal ke Sheets
+            ↑ Kirim Data Lokal ke Cloud
           </button>
           <div class="flex gap-2">
             <button type="button" onclick="closeCloudModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition">Batal</button>
-            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition">Simpan & Sync</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition">Simpan & Hubungkan</button>
           </div>
         </div>
       </form>
@@ -661,7 +681,7 @@
   <script>
     const STORAGE_KEY_TX = 'midnight_topup_transactions_v1';
     const STORAGE_KEY_SETTINGS = 'midnight_topup_settings_v1';
-    const STORAGE_KEY_CLOUD = 'midnight_topup_cloud_v1';
+    const STORAGE_KEY_CLOUD = 'midnight_topup_cloud_v2';
     const DENDA_HARIAN = 2000;
 
     let settings = {
@@ -670,6 +690,9 @@
     };
 
     let cloudConfig = {
+      provider: 'supabase',
+      supabaseUrl: '',
+      supabaseAnonKey: '',
       scriptUrl: '',
       operatorName: '',
       autoSync: true
@@ -678,6 +701,9 @@
     let transactions = [];
     let isSyncing = false;
     let syncTimer = null;
+    let sbClient = null;
+    let sbChannel = null;
+    let realtimeConnected = false;
 
     const defaultTransactions = [
       {
@@ -726,14 +752,28 @@
         if (savedSettings) settings = JSON.parse(savedSettings);
 
         const savedCloud = localStorage.getItem(STORAGE_KEY_CLOUD);
-        if (savedCloud) cloudConfig = { ...cloudConfig, ...JSON.parse(savedCloud) };
+        if (savedCloud) {
+          cloudConfig = { ...cloudConfig, ...JSON.parse(savedCloud) };
+        } else {
+          const legacyCloud = localStorage.getItem('midnight_topup_cloud_v1');
+          if (legacyCloud) {
+            const parsedLegacy = JSON.parse(legacyCloud);
+            cloudConfig = {
+              ...cloudConfig,
+              provider: parsedLegacy.scriptUrl ? 'sheets' : 'supabase',
+              scriptUrl: parsedLegacy.scriptUrl || '',
+              operatorName: parsedLegacy.operatorName || '',
+              autoSync: parsedLegacy.autoSync !== undefined ? Boolean(parsedLegacy.autoSync) : true
+            };
+          }
+        }
 
         const savedTx = localStorage.getItem(STORAGE_KEY_TX);
         if (savedTx) {
           transactions = JSON.parse(savedTx);
         } else {
           transactions = [...defaultTransactions];
-          saveData(false);
+          saveLocalOnly();
         }
       } catch (e) {
         transactions = [...defaultTransactions];
@@ -741,43 +781,78 @@
       updateCloudUI();
     }
 
-    function saveData(triggerPush = true, payloadOverride = null) {
+    function saveLocalOnly() {
       localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(settings));
       localStorage.setItem(STORAGE_KEY_TX, JSON.stringify(transactions));
       localStorage.setItem(STORAGE_KEY_CLOUD, JSON.stringify(cloudConfig));
-
-      if (triggerPush && cloudConfig.scriptUrl) {
-        pushToCloud(payloadOverride);
-      }
     }
 
-    // ==================== GOOGLE SHEETS SYNC (6 USERS) ====================
+    // ==================== SUPABASE REALTIME & CLOUD SYNC ====================
+    function isSupabaseActive() {
+      return cloudConfig.provider === 'supabase' && Boolean(cloudConfig.supabaseUrl && cloudConfig.supabaseAnonKey);
+    }
+
+    function isSheetsActive() {
+      return cloudConfig.provider === 'sheets' && Boolean(cloudConfig.scriptUrl);
+    }
+
     function updateCloudUI(syncNote = '') {
       const pill = document.getElementById('sync-status-pill');
       const banner = document.getElementById('cloud-status-banner');
+      const dot = document.getElementById('cloud-status-dot');
       const statusText = document.getElementById('cloud-status-text');
+      const opLabel = cloudConfig.operatorName ? ` (${cloudConfig.operatorName})` : '';
 
-      if (!cloudConfig.scriptUrl) {
-        pill.textContent = 'Lokal';
-        pill.className = 'text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
-        banner.className = 'bg-midnight-900 border border-amber-500/30 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs';
-        statusText.textContent = 'Mode Lokal aktif. Hubungkan Web App URL Google Sheets agar 6 pengguna saling terhubung otomatis.';
+      if (isSupabaseActive()) {
+        pill.textContent = realtimeConnected ? 'Realtime Live' : (isSyncing ? 'Sync...' : 'Supabase');
+        pill.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        banner.className = 'bg-midnight-900 border border-emerald-500/30 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
+        statusText.textContent = syncNote
+          ? `${syncNote}${opLabel}`
+          : `Supabase Realtime aktif — 6 perangkat terhubung langsung${opLabel}.`;
         return;
       }
 
-      pill.textContent = isSyncing ? 'Sync...' : 'Sheets Aktif';
-      pill.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
-      banner.className = 'bg-midnight-900 border border-emerald-500/30 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs';
-      const opLabel = cloudConfig.operatorName ? ` (${cloudConfig.operatorName})` : '';
-      statusText.textContent = syncNote
-        ? `${syncNote}${opLabel}`
-        : `Terhubung ke Google Sheets pusat untuk 6 pengguna${opLabel}.`;
+      if (isSheetsActive()) {
+        pill.textContent = isSyncing ? 'Sync...' : 'Sheets Aktif';
+        pill.className = 'text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30';
+        banner.className = 'bg-midnight-900 border border-indigo-500/30 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs';
+        dot.className = 'w-2 h-2 rounded-full bg-indigo-400';
+        statusText.textContent = syncNote
+          ? `${syncNote}${opLabel}`
+          : `Terhubung ke Google Sheets${opLabel}.`;
+        return;
+      }
+
+      pill.textContent = 'Lokal';
+      pill.className = 'text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+      banner.className = 'bg-midnight-900 border border-amber-500/30 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs';
+      dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+      statusText.textContent = 'Mode Lokal aktif. Hubungkan Supabase Realtime agar 6 pengguna saling update otomatis secara langsung.';
+    }
+
+    function toggleProviderFields() {
+      const provider = document.getElementById('cloud-provider').value;
+      const sbBox = document.getElementById('supabase-fields');
+      const shBox = document.getElementById('sheets-fields');
+      if (provider === 'supabase') {
+        sbBox.classList.remove('hidden');
+        shBox.classList.add('hidden');
+      } else {
+        sbBox.classList.add('hidden');
+        shBox.classList.remove('hidden');
+      }
     }
 
     function openCloudModal() {
+      document.getElementById('cloud-provider').value = cloudConfig.provider || 'supabase';
+      document.getElementById('sb-url').value = cloudConfig.supabaseUrl || '';
+      document.getElementById('sb-anon-key').value = cloudConfig.supabaseAnonKey || '';
       document.getElementById('cloud-script-url').value = cloudConfig.scriptUrl || '';
       document.getElementById('cloud-operator-name').value = cloudConfig.operatorName || '';
       document.getElementById('cloud-auto-sync').value = String(Boolean(cloudConfig.autoSync));
+      toggleProviderFields();
       const modal = document.getElementById('modal-cloud');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -789,26 +864,159 @@
       modal.classList.remove('flex');
     }
 
-    async function saveCloudConfig(e) {
-      e.preventDefault();
-      cloudConfig.scriptUrl = document.getElementById('cloud-script-url').value.trim();
-      cloudConfig.operatorName = document.getElementById('cloud-operator-name').value.trim();
-      cloudConfig.autoSync = document.getElementById('cloud-auto-sync').value === 'true';
-      localStorage.setItem(STORAGE_KEY_CLOUD, JSON.stringify(cloudConfig));
-      setupAutoSyncTimer();
-      closeCloudModal();
-      updateCloudUI();
-      if (cloudConfig.scriptUrl) {
-        await pullFromCloud(true);
-      } else {
-        showToast('Koneksi Google Sheets dikosongkan (mode lokal)');
+    function mapDbRowToTx(row) {
+      return {
+        id: String(row.id || ''),
+        tanggal: String(row.tanggal || getTodayStr()),
+        pelanggan: String(row.pelanggan || ''),
+        produk: String(row.produk || 'Lainnya'),
+        nominal: Number(row.nominal || 0),
+        admin: Number(row.admin || 0),
+        modal: Number(row.modal || 0),
+        metode: String(row.metode || 'Tunai'),
+        status: String(row.status || 'Sukses'),
+        dibayar: Number(row.dibayar || 0),
+        jatuhTempo: String(row.jatuh_tempo || ''),
+        tujuan: String(row.tujuan || ''),
+        catatan: String(row.catatan || '')
+      };
+    }
+
+    function mapTxToDbRow(tx) {
+      return {
+        id: tx.id,
+        tanggal: tx.tanggal,
+        pelanggan: tx.pelanggan,
+        produk: tx.produk,
+        nominal: Number(tx.nominal || 0),
+        admin: Number(tx.admin || 0),
+        modal: Number(tx.modal || 0),
+        metode: tx.metode,
+        status: tx.status,
+        dibayar: Number(tx.dibayar || 0),
+        jatuh_tempo: tx.jatuhTempo || '',
+        tujuan: tx.tujuan || '',
+        catatan: tx.catatan || '',
+        updated_at: new Date().toISOString()
+      };
+    }
+
+    async function initSupabaseRealtime() {
+      if (sbChannel && sbClient) {
+        try { await sbClient.removeChannel(sbChannel); } catch (e) {}
+        sbChannel = null;
+      }
+      realtimeConnected = false;
+
+      if (!isSupabaseActive() || !window.supabase || !window.supabase.createClient) {
+        updateCloudUI();
+        return;
+      }
+
+      try {
+        sbClient = window.supabase.createClient(cloudConfig.supabaseUrl.trim(), cloudConfig.supabaseAnonKey.trim());
+        await pullFromSupabase(false);
+
+        sbChannel = sbClient
+          .channel('midnight-topup-realtime-v1')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions' }, async () => {
+            await pullFromSupabase(false);
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, async () => {
+            await pullFromSupabase(false);
+          })
+          .subscribe((status) => {
+            realtimeConnected = status === 'SUBSCRIBED';
+            if (realtimeConnected) {
+              updateCloudUI('Realtime terhubung — perubahan tim muncul otomatis');
+            } else {
+              updateCloudUI();
+            }
+          });
+      } catch (err) {
+        realtimeConnected = false;
+        updateCloudUI('Gagal menginisialisasi Supabase Realtime');
       }
     }
 
-    async function pullFromCloud(notify = false) {
+    async function pullFromSupabase(notify = false) {
+      if (!sbClient || isSyncing) return;
+      isSyncing = true;
+      updateCloudUI('Menarik data terbaru dari Supabase...');
+      try {
+        const { data: txRows, error: txErr } = await sbClient
+          .from('transactions')
+          .select('*')
+          .order('id', { ascending: false });
+        if (txErr) throw txErr;
+
+        const { data: setRows } = await sbClient
+          .from('settings')
+          .select('*')
+          .eq('id', 'main')
+          .maybeSingle();
+
+        transactions = (txRows || []).map(mapDbRowToTx);
+        if (setRows) {
+          settings = {
+            modalAwal: Number(setRows.modal_awal ?? settings.modalAwal),
+            saldoAwal: Number(setRows.saldo_awal ?? settings.saldoAwal)
+          };
+        }
+        saveLocalOnly();
+        renderAll();
+        updateCloudUI(`Live tersinkronisasi (${new Date().toLocaleTimeString('id-ID')})`);
+        if (notify) showToast('Data berhasil disinkronkan secara real-time');
+      } catch (err) {
+        updateCloudUI('Gagal mengambil data dari Supabase');
+        if (notify) showToast('Gagal sinkronisasi dengan Supabase', 'error');
+      } finally {
+        isSyncing = false;
+        updateCloudUI();
+      }
+    }
+
+    async function upsertTxToSupabase(tx) {
+      if (!sbClient) return;
+      const { error } = await sbClient
+        .from('transactions')
+        .upsert(mapTxToDbRow(tx), { onConflict: 'id' });
+      if (error) {
+        showToast('Gagal menyimpan transaksi ke Supabase', 'error');
+      }
+    }
+
+    async function deleteTxFromSupabase(id) {
+      if (!sbClient) return;
+      const { error } = await sbClient
+        .from('transactions')
+        .delete()
+        .eq('id', id);
+      if (error) {
+        showToast('Gagal menghapus transaksi di Supabase', 'error');
+      }
+    }
+
+    async function saveSettingsToSupabase() {
+      if (!sbClient) return;
+      const { error } = await sbClient
+        .from('settings')
+        .upsert({
+          id: 'main',
+          modal_awal: Number(settings.modalAwal || 0),
+          saldo_awal: Number(settings.saldoAwal || 0),
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'id' });
+      if (error) {
+        showToast('Gagal menyimpan pengaturan ke Supabase', 'error');
+      }
+    }
+
+    // ==================== GOOGLE SHEETS FALLBACK ====================
+    async function pullFromSheets(notify = false) {
       if (!cloudConfig.scriptUrl || isSyncing) return;
       isSyncing = true;
-      updateCloudUI('Menarik data terbaru dari Google Sheets...');
+      updateCloudUI('Menarik data dari Google Sheets...');
       try {
         const sep = cloudConfig.scriptUrl.includes('?') ? '&' : '?';
         const res = await fetch(`${cloudConfig.scriptUrl}${sep}t=${Date.now()}`, { method: 'GET' });
@@ -821,34 +1029,25 @@
               saldoAwal: Number(json.settings.saldoAwal ?? settings.saldoAwal)
             };
           }
-          localStorage.setItem(STORAGE_KEY_TX, JSON.stringify(transactions));
-          localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(settings));
+          saveLocalOnly();
           renderAll();
           updateCloudUI(`Tersinkronisasi pukul ${new Date().toLocaleTimeString('id-ID')}`);
-          if (notify) showToast('Data berhasil disinkronkan dari Google Sheets');
-        } else {
-          updateCloudUI('Gagal membaca respon Google Sheets');
-          if (notify) showToast('Respon Google Sheets tidak valid', 'error');
+          if (notify) showToast('Data disinkronkan dari Google Sheets');
         }
       } catch (err) {
-        updateCloudUI('Tidak dapat menjangkau Google Sheets (cek URL/internet)');
-        if (notify) showToast('Gagal sinkronisasi dengan Google Sheets', 'error');
+        updateCloudUI('Gagal sinkronisasi Google Sheets');
+        if (notify) showToast('Gagal sinkronisasi Google Sheets', 'error');
       } finally {
         isSyncing = false;
         updateCloudUI();
       }
     }
 
-    async function pushToCloud(payloadOverride = null) {
+    async function pushToSheets(payloadOverride = null) {
       if (!cloudConfig.scriptUrl || isSyncing) return;
       isSyncing = true;
-      updateCloudUI('Mengirim pembaruan ke Google Sheets...');
       try {
-        const body = payloadOverride || {
-          action: 'syncAll',
-          transactions,
-          settings
-        };
+        const body = payloadOverride || { action: 'syncAll', transactions, settings };
         const res = await fetch(cloudConfig.scriptUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -857,9 +1056,8 @@
         const json = await res.json();
         if (json && json.ok && Array.isArray(json.transactions)) {
           transactions = json.transactions;
-          localStorage.setItem(STORAGE_KEY_TX, JSON.stringify(transactions));
+          saveLocalOnly();
           renderAll();
-          updateCloudUI(`Tersimpan ke Sheets pukul ${new Date().toLocaleTimeString('id-ID')}`);
         }
       } catch (err) {
         updateCloudUI('Gagal kirim ke Google Sheets (tersimpan di lokal)');
@@ -869,13 +1067,68 @@
       }
     }
 
-    async function pushAllToCloud() {
-      if (!cloudConfig.scriptUrl) {
-        showToast('Isi Web App URL terlebih dahulu', 'error');
-        return;
+    async function manualSyncNow(notify = true) {
+      if (isSupabaseActive()) {
+        if (!sbClient) await initSupabaseRealtime();
+        await pullFromSupabase(notify);
+      } else if (isSheetsActive()) {
+        await pullFromSheets(notify);
+      } else {
+        renderAll();
+        if (notify) showToast('Mode Lokal: atur Koneksi Tim untuk sinkronisasi cloud');
       }
-      await pushToCloud({ action: 'syncAll', transactions, settings });
-      showToast('Seluruh data lokal dikirim ke Google Sheets');
+    }
+
+    async function pushAllToCloud() {
+      if (isSupabaseActive()) {
+        if (!sbClient) await initSupabaseRealtime();
+        if (!sbClient) return;
+        isSyncing = true;
+        updateCloudUI('Mengirim data lokal ke Supabase...');
+        try {
+          await saveSettingsToSupabase();
+          if (transactions.length > 0) {
+            const rows = transactions.map(mapTxToDbRow);
+            const { error } = await sbClient.from('transactions').upsert(rows, { onConflict: 'id' });
+            if (error) throw error;
+          }
+          await pullFromSupabase(false);
+          showToast('Seluruh data lokal dikirim ke Supabase Realtime');
+        } catch (err) {
+          showToast('Gagal mengirim data ke Supabase', 'error');
+        } finally {
+          isSyncing = false;
+          updateCloudUI();
+        }
+      } else if (isSheetsActive()) {
+        await pushToSheets({ action: 'syncAll', transactions, settings });
+        showToast('Seluruh data lokal dikirim ke Google Sheets');
+      } else {
+        showToast('Lengkapi konfigurasi Supabase atau Google Sheets terlebih dahulu', 'error');
+      }
+    }
+
+    async function saveCloudConfig(e) {
+      e.preventDefault();
+      cloudConfig.provider = document.getElementById('cloud-provider').value;
+      cloudConfig.supabaseUrl = document.getElementById('sb-url').value.trim();
+      cloudConfig.supabaseAnonKey = document.getElementById('sb-anon-key').value.trim();
+      cloudConfig.scriptUrl = document.getElementById('cloud-script-url').value.trim();
+      cloudConfig.operatorName = document.getElementById('cloud-operator-name').value.trim();
+      cloudConfig.autoSync = document.getElementById('cloud-auto-sync').value === 'true';
+      saveLocalOnly();
+      setupAutoSyncTimer();
+      closeCloudModal();
+      updateCloudUI();
+
+      if (isSupabaseActive()) {
+        await initSupabaseRealtime();
+        showToast('Terhubung ke Supabase Realtime');
+      } else if (isSheetsActive()) {
+        await pullFromSheets(true);
+      } else {
+        showToast('Koneksi cloud dikosongkan (mode lokal)');
+      }
     }
 
     function setupAutoSyncTimer() {
@@ -883,10 +1136,10 @@
         clearInterval(syncTimer);
         syncTimer = null;
       }
-      if (cloudConfig.scriptUrl && cloudConfig.autoSync) {
+      if (isSheetsActive() && cloudConfig.autoSync) {
         syncTimer = setInterval(() => {
-          if (!document.hidden) pullFromCloud(false);
-        }, 20000);
+          if (!document.hidden) pullFromSheets(false);
+        }, 15000);
       }
     }
 
@@ -1341,11 +1594,16 @@
     }
 
     // ==================== FORM & ACTIONS ====================
-    function updateInitialSettings() {
+    async function updateInitialSettings() {
       settings.modalAwal = Number(document.getElementById('input-modal-awal').value || 0);
       settings.saldoAwal = Number(document.getElementById('input-saldo-awal').value || 0);
-      saveData(true, { action: 'settings', settings });
+      saveLocalOnly();
       renderAll();
+      if (isSupabaseActive()) {
+        await saveSettingsToSupabase();
+      } else if (isSheetsActive()) {
+        await pushToSheets({ action: 'settings', settings });
+      }
       showToast('Posisi modal & saldo awal diperbarui');
     }
 
@@ -1372,13 +1630,14 @@
     function generateNextId() {
       let maxNum = 0;
       transactions.forEach(t => {
-        const match = /^MT-(\d+)$/.exec(t.id);
+        const match = /^MT-(\d+)/.exec(t.id);
         if (match) {
           const n = parseInt(match[1], 10);
           if (n > maxNum) maxNum = n;
         }
       });
-      return 'MT-' + String(maxNum + 1).padStart(4, '0');
+      const randSuffix = Math.floor(10 + Math.random() * 89);
+      return `MT-${String(maxNum + 1).padStart(4, '0')}-${randSuffix}`;
     }
 
     function appendOperatorToNote(noteText) {
@@ -1388,7 +1647,7 @@
       return noteText ? `${noteText} [${op}]` : `[${op}]`;
     }
 
-    function handleTxSubmit(e) {
+    async function handleTxSubmit(e) {
       e.preventDefault();
       const editId = document.getElementById('tx-edit-id').value;
       const rawNote = document.getElementById('tx-catatan').value.trim();
@@ -1417,9 +1676,15 @@
         showToast(`Transaksi ${payload.id} berhasil ditambahkan`);
       }
 
-      saveData(true, { action: 'upsert', transaction: payload, settings });
+      saveLocalOnly();
       resetForm();
       renderAll();
+
+      if (isSupabaseActive()) {
+        await upsertTxToSupabase(payload);
+      } else if (isSheetsActive()) {
+        await pushToSheets({ action: 'upsert', transaction: payload, settings });
+      }
     }
 
     function editTx(id) {
@@ -1475,7 +1740,7 @@
       modal.classList.remove('flex');
     }
 
-    function submitQuickPayment(e) {
+    async function submitQuickPayment(e) {
       e.preventDefault();
       const id = document.getElementById('bayar-tx-id').value;
       const nominalBaru = Number(document.getElementById('bayar-nominal-baru').value || 0);
@@ -1491,9 +1756,16 @@
         showToast(`Pembayaran untuk ${id} diperbarui menjadi ${formatRp(nominalBaru)}`);
       }
 
-      saveData(true, { action: 'upsert', transaction: transactions[idx], settings });
+      const updatedTx = transactions[idx];
+      saveLocalOnly();
       closeBayarModal();
       renderAll();
+
+      if (isSupabaseActive()) {
+        await upsertTxToSupabase(updatedTx);
+      } else if (isSheetsActive()) {
+        await pushToSheets({ action: 'upsert', transaction: updatedTx, settings });
+      }
     }
 
     function openHapusModal(id) {
@@ -1501,12 +1773,18 @@
       if (!tx) return;
       document.getElementById('modal-hapus-info').textContent = `Apakah Anda yakin ingin menghapus transaksi ${tx.id} milik ${tx.pelanggan} (${formatRp(Number(tx.nominal) + Number(tx.admin))})?`;
       const btn = document.getElementById('btn-confirm-hapus');
-      btn.onclick = () => {
+      btn.onclick = async () => {
         transactions = transactions.filter(t => t.id !== id);
-        saveData(true, { action: 'delete', id });
+        saveLocalOnly();
         closeHapusModal();
         renderAll();
         showToast(`Transaksi ${id} dihapus`);
+
+        if (isSupabaseActive()) {
+          await deleteTxFromSupabase(id);
+        } else if (isSheetsActive()) {
+          await pushToSheets({ action: 'delete', id });
+        }
       };
       const modal = document.getElementById('modal-hapus');
       modal.classList.remove('hidden');
@@ -1522,22 +1800,119 @@
     // ==================== EXPORT CSV & JSON IMPORT/EXPORT ====================
     function exportCSV() {
       const enriched = transactions.map(enrichTx);
-      const headers = ['ID', 'Tanggal', 'Pelanggan', 'Produk', 'Tujuan', 'Nominal', 'Admin', 'Total Tagihan', 'Modal', 'Keuntungan', 'Metode', 'Status', 'Dibayar', 'Sisa Pokok', 'Jatuh Tempo', 'Hari Telat', 'Total Denda', 'Total Kewajiban', 'Catatan'];
-      const rows = enriched.map(t => [
-        t.id, t.tanggal, `"${t.pelanggan}"`, `"${t.produk}"`, `"${(t.tujuan || '').replace(/"/g, '""')}"`,
-        t.nominal, t.admin, t.totalTagihan, t.modal, t.keuntungan, t.metode, t.status, t.dibayar,
-        t.sisaPokok, t.jatuhTempo || '', t.hariTelat, t.totalDenda, t.totalKewajiban,
-        `"${(t.catatan || '').replace(/"/g, '""')}"`
-      ]);
-      const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const customers = computeCustomerSummaries(enriched);
+      const weekly = computePeriodSummaries(enriched, 'mingguan');
+      const monthly = computePeriodSummaries(enriched, 'bulanan');
+      const piutangList = enriched.filter(t => t.status === 'Piutang');
+
+      const validTx = enriched.filter(t => t.status === 'Sukses' || t.status === 'Piutang');
+      const suksesTx = enriched.filter(t => t.status === 'Sukses');
+      const totalOmzet = validTx.reduce((s, t) => s + t.omzet, 0);
+      const totalModal = validTx.reduce((s, t) => s + Number(t.modal || 0), 0);
+      const totalKeuntungan = validTx.reduce((s, t) => s + t.keuntungan, 0);
+      const totalAdmin = validTx.reduce((s, t) => s + Number(t.admin || 0), 0);
+      const modalSukses = suksesTx.reduce((s, t) => s + Number(t.modal || 0), 0);
+      const saldoSaatIni = Number(settings.saldoAwal || 0) - modalSukses;
+      const piutangPokok = piutangList.reduce((s, t) => s + t.sisaPokok, 0);
+      const totalDenda = piutangList.reduce((s, t) => s + t.totalDenda, 0);
+      const totalKewajiban = piutangList.reduce((s, t) => s + t.totalKewajiban, 0);
+      const pembayaranPiutang = piutangList.reduce((s, t) => s + Number(t.dibayar || 0), 0);
+
+      const esc = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+      const lines = [];
+
+      // 1. RINGKASAN DASHBOARD
+      lines.push(esc('=== 1. RINGKASAN DASHBOARD MIDNIGHT TOPUP ==='));
+      lines.push(['Keterangan', 'Nilai'].join(','));
+      [
+        ['Tanggal Export', getTodayStr()],
+        ['Modal Awal', settings.modalAwal],
+        ['Saldo Provider Awal', settings.saldoAwal],
+        ['Saldo Provider Saat Ini', saldoSaatIni],
+        ['Total Omzet Pelanggan', totalOmzet],
+        ['Total Modal / Biaya Provider', totalModal],
+        ['Total Keuntungan Transaksi', totalKeuntungan],
+        ['Total Biaya Admin Diterima', totalAdmin],
+        ['Total Transaksi', enriched.length],
+        ['Jumlah Transaksi Sukses', suksesTx.length],
+        ['Jumlah Transaksi Piutang', piutangList.length],
+        ['Total Piutang Pokok', piutangPokok],
+        ['Total Denda Berjalan', totalDenda],
+        ['Total Keseluruhan Kewajiban', totalKewajiban],
+        ['Total Pembayaran Piutang', pembayaranPiutang]
+      ].forEach(([k, v]) => lines.push([esc(k), v].join(',')));
+
+      lines.push('');
+
+      // 2. DAFTAR TRANSAKSI
+      lines.push(esc('=== 2. DAFTAR SEMUA TRANSAKSI ==='));
+      lines.push(['ID', 'Tanggal', 'Pelanggan', 'Produk', 'Tujuan', 'Nominal', 'Admin', 'Total Tagihan', 'Modal', 'Keuntungan', 'Metode', 'Status', 'Dibayar', 'Sisa Pokok', 'Jatuh Tempo', 'Hari Telat', 'Total Denda', 'Total Kewajiban', 'Catatan'].join(','));
+      enriched.forEach(t => {
+        lines.push([
+          esc(t.id), t.tanggal, esc(t.pelanggan), esc(t.produk), esc(t.tujuan),
+          t.nominal, t.admin, t.totalTagihan, t.modal, t.keuntungan, esc(t.metode), esc(t.status), t.dibayar,
+          t.sisaPokok, t.jatuhTempo || '', t.hariTelat, t.totalDenda, t.totalKewajiban,
+          esc(t.catatan)
+        ].join(','));
+      });
+
+      lines.push('');
+
+      // 3. REKAP PELANGGAN
+      lines.push(esc('=== 3. REKAP PELANGGAN ==='));
+      lines.push(['Rank', 'Nama Pelanggan', 'Jumlah Transaksi', 'Sukses', 'Piutang', 'Volume Transaksi', 'Total Keuntungan', 'Sisa Piutang'].join(','));
+      [...customers]
+        .sort((a, b) => b.txCount - a.txCount || b.volume - a.volume)
+        .forEach((c, idx) => {
+          lines.push([
+            idx + 1, esc(c.nama), c.txCount, c.suksesCount, c.piutangCount, c.volume, c.profit, c.sisaPiutang
+          ].join(','));
+        });
+
+      lines.push('');
+
+      // 4. REKAP MINGGUAN
+      lines.push(esc('=== 4. REKAP MINGGUAN (SENIN - MINGGU) ==='));
+      lines.push(['Periode', 'Rentang Tanggal', 'Jumlah TX', 'Sukses', 'Piutang', 'Omzet', 'Modal', 'Keuntungan', 'Sisa Piutang'].join(','));
+      weekly.forEach(p => {
+        lines.push([
+          esc(p.label), esc(p.rangeText), p.txCount, p.suksesCount, p.piutangCount, p.omzet, p.modal, p.profit, p.sisaPiutang
+        ].join(','));
+      });
+
+      lines.push('');
+
+      // 5. REKAP BULANAN
+      lines.push(esc('=== 5. REKAP BULANAN ==='));
+      lines.push(['Periode', 'Rentang Tanggal', 'Jumlah TX', 'Sukses', 'Piutang', 'Omzet', 'Modal', 'Keuntungan', 'Sisa Piutang'].join(','));
+      monthly.forEach(p => {
+        lines.push([
+          esc(p.label), esc(p.rangeText), p.txCount, p.suksesCount, p.piutangCount, p.omzet, p.modal, p.profit, p.sisaPiutang
+        ].join(','));
+      });
+
+      lines.push('');
+
+      // 6. LAPORAN PIUTANG & DENDA
+      lines.push(esc('=== 6. LAPORAN PIUTANG & DENDA BERJALAN ==='));
+      lines.push(['Tanggal', 'ID', 'Pelanggan', 'Produk', 'Tujuan', 'Total Tagihan', 'Sudah Dibayar', 'Sisa Pokok', 'Jatuh Tempo', 'Hari Telat', 'Total Denda', 'Total Kewajiban', 'Status Piutang'].join(','));
+      piutangList.forEach(t => {
+        const statusPiutang = t.sisaPokok <= 0 ? 'LUNAS' : 'BELUM LUNAS';
+        lines.push([
+          t.tanggal, esc(t.id), esc(t.pelanggan), esc(t.produk), esc(t.tujuan),
+          t.totalTagihan, t.dibayar, t.sisaPokok, t.jatuhTempo || '', t.hariTelat, t.totalDenda, t.totalKewajiban, esc(statusPiutang)
+        ].join(','));
+      });
+
+      const csvContent = '\uFEFFsep=,\n' + lines.join('\r\n');
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `MIDNIGHT_TOPUP_Pembukuan_${getTodayStr()}.csv`;
+      a.download = `MIDNIGHT_TOPUP_Laporan_Lengkap_${getTodayStr()}.csv`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('File CSV berhasil diunduh');
+      showToast('Laporan lengkap CSV (siap Excel) berhasil diunduh');
     }
 
     function exportJSON() {
@@ -1561,7 +1936,7 @@
       const file = event.target.files && event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = (e) => {
+      reader.onload = async (e) => {
         try {
           const parsed = JSON.parse(e.target.result);
           if (!Array.isArray(parsed.transactions)) {
@@ -1575,9 +1950,10 @@
               saldoAwal: Number(parsed.settings.saldoAwal ?? settings.saldoAwal)
             };
           }
-          saveData(true, { action: 'syncAll', transactions, settings });
+          saveLocalOnly();
           renderAll();
           showToast('Data berhasil dipulihkan dari JSON');
+          await pushAllToCloud();
         } catch (err) {
           showToast('Gagal membaca file JSON', 'error');
         } finally {
@@ -1594,8 +1970,11 @@
       switchTab('dashboard');
       renderAll();
       setupAutoSyncTimer();
-      if (cloudConfig.scriptUrl) {
-        await pullFromCloud(false);
+
+      if (isSupabaseActive()) {
+        await initSupabaseRealtime();
+      } else if (isSheetsActive()) {
+        await pullFromSheets(false);
       }
     });
   </script>
